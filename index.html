@@ -83,11 +83,29 @@ article{padding:8px 12px}
  #view,#growth,#news,#order,#letter{grid-column:1}
  article{grid-column:2;grid-row:2/8;padding:20px}
 }
+main.home{display:block;max-width:510px;text-align:center;color:#214e49}
+main.home>:not(#view):not(#title):not(#front),main.home #view>:not(canvas),main:not(.home) #title,main:not(.home) #front{display:none!important}
+#title{padding:24px 0 18px;background:#214e49;color:#fff7de}
+#title h1{font-size:34px;letter-spacing:.18em;text-indent:.18em}
+#title small{letter-spacing:.32em;font:bold 11px Georgia,serif;color:#f2c783;margin:5px 0}
+#front{padding:8px 7%}
+#front nav button{flex:1}
+#start .primary{font-size:19px;padding:14px}
+#start small{margin-top:4px}
+#front nav{margin:12px 0 20px;gap:12px}
+#storage{color:#52756c}
+#sheet .remove{color:#99412d;background:transparent;box-shadow:none}
 </style>
-<main>
+<main class="home">
+<div id="title"><small>HATOBA COFFEE</small><h1>波止場珈琲</h1></div>
 <header><h1>波止場珈琲</h1><b id="day"></b><button onclick="settings()">設定</button></header>
 <div id="view"><canvas width="1200" height="900" aria-label="港を見下ろす猫の喫茶店とお客さん"></canvas>
 <b id="clock"></b><b id="money"></b><span id="buzz" hidden></span><span id="flash" hidden></span><b id="gain" hidden></b></div>
+<div id="front">
+ <div id="start"></div>
+ <nav><button onclick="guide()">遊び方</button><button onclick="manager()">記録管理</button></nav>
+ <small id="storage"></small><small>v3.1</small>
+</div>
 <div id="news"></div><button id="order" onclick="ordersPanel()" hidden></button>
 <div id="growth"></div><button id="letter" hidden onclick="letter()"></button>
 <article>
@@ -98,6 +116,7 @@ article{padding:8px 12px}
 <nav id="actions"></nav><div id="tip" role="status"></div><div id="summary"></div>
 </article>
 </main>
+<input id="importer" hidden type="file" accept=".json,application/json">
 <dialog id="sheet"></dialog>
 <script>
 const $=id=>document.getElementById(id), modal=$('sheet'), yen=n=>'¥'+n.toLocaleString('ja-JP')
@@ -373,7 +392,6 @@ function fresh(hard=false){
  ...defaults(),level:0,intro:true,stock:[[],[],[]],staff:null}
 }
 let game
-try{game=JSON.parse(localStorage.getItem(key))}catch{}
 const names=()=>game.hard?['豆','牛乳','パン']:menu
 const costs=()=>game.hard?[90,65,130]:[90,155,130]
 const life=()=>[14,(game.hard?3:2)+Number(has(1)),1+Number(has(1))]
@@ -387,41 +405,193 @@ function unlock(){
  if(game.intro&&game.day===2)add(1,10)
  if(game.intro&&game.day===3)add(2,5)
 }
-if(!game){game=fresh();seed()}
+
 function defaults(){
  return {level:2,gear:[],week:weekData(),coupon:false,flowers:false,gold:false,breads:0,contracts:0,intro:false,recipes:Array(25).fill(0),ideas:null,wish:null,special:null,regulars:0,viral:0,contract:0,manual:false,targets:null,rivals:[70,45,20,62,38,28],
   skip:false,firstLunch:false,lot:5,pop:25,branchPop:25,refill:false,previous:null,hold:false}
 }
-// Keep the original clock, staff and inventory when loading a 2.0 game.
-game={...morning(),...defaults(),...game}
-while(game.recipes.length<25)game.recipes.push(0)
-while(game.plates.length<25)game.plates.push(0)
-if(game.phase==='ready')game.phase='open'
 let night=0,noticeUntil=0
+const slots=[key,key+'-slot2',key+'-slot3']
+let active=-1,expected=null,pending=null
+function raw(i){
+ try{return localStorage.getItem(slots[i])}catch{saveError=true;return null}
+}
+function checked(data){
+ const check=ok=>{if(!ok)throw Error('invalid save')}
+ const num=(x,max=1e9)=>Number.isSafeInteger(x)&&x>=0&&x<=max
+ const list=(a,max,len)=>Array.isArray(a)&&(len===undefined||a.length===len)&&a.every(n=>num(n,max))
+ // Imported strings are used in report markup. Refuse markup and unsafe keys.
+ function inspect(v,depth=0){
+  check(depth<9)
+  if(typeof v==='string')check(!/[<>&"']/.test(v))
+  if(v&&typeof v==='object'){
+   for(const k of Object.keys(v)){
+    check(!['__proto__','constructor','prototype','toString','valueOf'].includes(k))
+    inspect(v[k],depth+1)
+   }
+  }
+ }
+ inspect(data)
+ check(data&&num(data.day)&&data.day>0&&Number.isSafeInteger(data.cash)&&num(data.tick,60)&&['open','paused','done','ready'].includes(data.phase))
+ check((data.phase==='done')===(data.tick===60))
+ check(Array.isArray(data.stock)&&data.stock.length===3&&data.stock.every(a=>list(a,1e9)))
+ check(list(data.sold,1e9,3)&&list(data.miss,1e9,3)&&typeof data.hard==='boolean')
+ const g={...morning(),...defaults(),...data}
+ for(const [k,v] of Object.entries(fresh())){
+  if(typeof v==='number')check(Number.isSafeInteger(g[k]))
+  if(typeof v==='boolean'||typeof v==='string')check(typeof g[k]===typeof v)
+ }
+ check(num(g.level,5)&&num(g.weather,2)&&num(g.event,2)&&num(g.ad,2)&&[1,5,10,20].includes(g.lot))
+ check(g.speed===undefined||[1,2,4].includes(g.speed))
+ check(list(g.gear,6)&&list(g.rivals,100,6)&&(!g.targets||list(g.targets,100,3)))
+ check(list(g.recipes,3)&&list(g.plates,1e9)&&g.recipes.length<=25&&g.plates.length<=25)
+ check(g.ideas===null||(list(g.ideas,9)&&g.ideas.length<=3))
+ check(g.deck===undefined||list(g.deck,stories.length-1))
+ check(g.story>=-1&&g.story<stories.length&&Array.isArray(g.notes)&&g.notes.every(x=>typeof x==='string'))
+ check(Array.isArray(g.week.awards)&&num(g.week.cups)&&num(g.week.clean))
+ check(Array.isArray(g.line)&&g.line.every(x=>num(x.item,2)&&num(x.kind,4)))
+ check(!g.staff||(num(g.staff.id,2)&&num(g.staff.level,5)&&num(g.staff.wage)))
+ for(const d of [g,g.previous].filter(Boolean)){
+  check(list(d.sold,1e9,3)&&list(d.miss,1e9,3))
+  if(d.booking)check(num(d.booking.item,2)&&num(d.booking.size,12))
+  if(d.plates)check(list(d.plates,1e9)&&d.plates.length<=25)
+  if(d.notes)check(Array.isArray(d.notes)&&d.notes.every(n=>typeof n==='string'))
+  for(const k of ['day','bought','autoCost','spent','branch','month'])check(Number.isSafeInteger(d[k]))
+ }
+ for(const id of [g.created,g.wish,g.special])check(id===null||(num(id,24)&&g.recipes[id]>0))
+ while(g.recipes.length<25)g.recipes.push(0)
+ while(g.plates.length<25)g.plates.push(0)
+ if(g.phase==='ready')g.phase='open'
+ return g
+}
+function loadSlot(i){
+ const value=raw(i)
+ if(value===null)return null
+ try{return checked(JSON.parse(value))}catch{return false}
+}
 function save(){
- try{localStorage.setItem(key,JSON.stringify(game))}catch{saveError=true}
+ if(active<0)return false
+ try{
+  if(raw(active)!==expected)throw Error('changed in another tab')
+  const value=JSON.stringify(game)
+  localStorage.setItem(slots[active],value)
+  expected=value;saveError=false
+  return true
+ }catch{saveError=true;return false}
+}
+function home(){
+ active=-1;pending=null;modal.close()
+ clearTimeout(flashTimer);$('flash').hidden=true
+ walkers=[];game=fresh();seed();scene(0)
+ document.querySelector('main').classList.add('home')
+ const saved=slots.map((_,i)=>loadSlot(i))
+ let lastSlot=0
+ try{lastSlot=Number(localStorage.getItem(key+'-last'))}catch{}
+ const pick=saved[lastSlot]?lastSlot:saved.findIndex(Boolean)
+ $('start').innerHTML=pick>=0?btn('つづきから　▶<small>記録 '+(pick+1)+'　'+summary(saved[pick])+'</small>','play('+pick+')','wide primary'):''
+ $('start').innerHTML+=btn(pick>=0?'新しく始める':'スタート　▶','newStore()',pick>=0?'wide':'wide primary')
+ $('storage').textContent=saveError?'保存領域を確認できません。遊んだ後はファイルに保存してください。':'営業はスタートするまで進みません。'
+ window.scrollTo(0,0)
+}
+function summary(g){return g.day+'日目 ・ '+stages[g.level][0]+' ・ '+yen(g.cash)}
+function play(i,hard=null){
+ const before=raw(i)
+ const data=hard===null?loadSlot(i):fresh(hard)
+ if(!data)return manager()
+ if((hard!==null&&before!==null)||before!==raw(i))return manager()
+ expected=before;active=i;game=data
+ if(hard!==null)seed()
+ if(!game.ideas||(!has(2)&&game.ideas.includes(0)&&!game.recipes[0]))resetMarket()
+ speed=game.speed||1
+ try{localStorage.setItem(key+'-last',String(i))}catch{}
+ document.querySelector('main').classList.remove('home')
+ nextView();scene(0)
+ if(game.checkpoint)checkpoint()
+ window.scrollTo(0,0)
+}
+function newStore(){
+ const i=slots.findIndex((_,i)=>raw(i)===null)
+ if(i<0)return manager('空きがありません。記録を書き出してから、不要な枠を整理できます。')
+ show('記録 '+(i+1)+' で開店','<p>資金 ¥20,000 と珈琲30杯分でスタート。<br>他の記録は残ります。</p>'+
+ btn('かんたんでスタート<small>完成品を仕入れる</small>','play('+i+',false)','wide primary')+
+ btn('本格でスタート<small>豆と牛乳を組み合わせる</small>','play('+i+',true)','wide'))
+}
+function guide(){
+ show('遊び方','<b>① まずは珈琲屋台</b><p>お客さんは自動で来店。数量を選び、商品ボタンを押すとすぐ入荷します。閉店時の固定費 ¥3,000 を残しましょう。</p><b>② 休憩も自由に</b><p>一時停止・早送りができます。初日の昼は中間報告。設定で翌朝の自動補充も選べます。</p><b>③ お店を育てよう</b><p>2日目にラテ、3日目に商品開発を解放。設備をそろえて秘密のレシピを探しましょう。</p><b>④ 記録を守ろう</b><p>このブラウザに自動保存します。端末の変更前には「記録管理」で書き出し、新しい端末で読み込んでください。</p>')
+}
+function returnHome(){
+ if(!save()&&!confirm('自動保存できません。戻ると未保存分が失われます。先に書き出すにはキャンセルしてください。'))return
+ home()
+}
+function backup(i){
+ const data=i===active?game:loadSlot(i)
+ if(!data)return
+ const file=new Blob([JSON.stringify({format:'hatoba-v1',data})],{type:'application/json'})
+ const a=document.createElement('a')
+ a.href=URL.createObjectURL(file);a.download='hatoba-'+(i+1)+'-day'+data.day+'.json'
+ document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)
+}
+function manager(message=''){
+ pending=null
+ const rows=slots.map((_,i)=>{
+  const g=loadSlot(i)
+  return '<section class="item"><b>記録 '+(i+1)+'</b>　'+(g?summary(g):g===null?'空き':'読み込めない記録')+
+   (g?'<nav>'+btn('遊ぶ','play('+i+')','primary')+btn('書き出す','backup('+i+')')+btn('複製','copySlot('+i+')')+'</nav>':'')+
+   (g!==null?btn('削除','eraseSlot('+i+')','remove'):'')+'</section>'
+ }).join('')
+ show('記録管理', '<p role="status">'+message+'</p>'+rows+btn('ファイルから読み込む', 'pickFile()','wide primary')+'<small>複製・復元には空きが1つ必要です。書き出したJSONは大切に保管してください。</small>')
+}
+function eraseSlot(i){
+ if(!confirm('記録 '+(i+1)+' を削除します。元に戻せません。削除しますか？'))return
+ try{localStorage.removeItem(slots[i])}catch{return manager('削除できませんでした。')}
+ home();manager('記録 '+(i+1)+' を削除しました。')
+}
+function copySlot(i){
+ pending=loadSlot(i)
+ restore()
+}
+function restore(){
+ const i=slots.findIndex((_,i)=>raw(i)===null)
+ if(i<0||!pending)return manager('空き枠と元データを確認してください。')
+ try{localStorage.setItem(slots[i],JSON.stringify(pending))}catch{return manager('保存できません。ブラウザの空き容量をご確認ください。')}
+ home();manager('記録 '+(i+1)+' に保存しました。')
+}
+function pickFile(){
+ const input=$('importer')
+ input.value='';input.click()
+}
+$('importer').onchange=async e=>{
+ const file=e.target.files[0]
+ if(!file)return
+ try{
+  if(file.size>5000000)throw Error()
+  const source=JSON.parse(await file.text())
+  if(active!==-1||!modal.open)return
+  if(source.format!=='hatoba-v1'||!Array.isArray(source.data?.recipes)||
+     Object.keys(fresh()).some(k=>!Object.hasOwn(source.data,k)))throw Error()
+  pending=checked(source.data)
+  show('記録を復元','<p>'+summary(pending)+'</p>'+btn('空き枠に保存する','restore()','wide primary'))
+ }catch{if(active===-1&&modal.open)manager('読み込めません。このゲームから書き出したJSONを選んでください。')}
 }
 const btn=(txt,fn,cls='',off=false)=>'<button class="'+cls+'" onclick="'+fn+'" '+(off?'disabled':'')+'>'+txt+'</button>'
 function show(title,html){
  modal.innerHTML='<h2>'+title+'</h2>'+html+btn('閉じる','modal.close()','wide')
  if(!modal.open)modal.showModal()
+ modal.scrollTop=0
 }
 function settings(){
- show('お店の設定　v3.0',
+ show('お店の設定　記録 '+(active+1),
+ btn('保存してタイトルへ','returnHome()','wide primary')+btn('ファイルに書き出す','backup(active)','wide')+
  (game.firstLunch?btn('中間報告で停止　'+(game.skip?'OFF':'ON'),'toggleOption(0)','wide'):'<p>最初のお昼に自動で止まり、その後の停止を選べます。</p>')+
  btn('おまかせ補充　'+(game.refill?'ON':'OFF'),'toggleOption(1)','wide')+
  btn('補充する数量を設定','supplies()','wide')+
  btn('団体予約　'+(game.manual?'手動で受注':'自動で受注'),'toggleOption(2)','wide')+
  '<small>変更は翌朝から。手動のまま14時を迎えると自動辞退します。</small>'+
- '<p>今の遊び方　'+(game.hard?'素材から作る':'かんたん')+'</p><p>珈琲 ¥450 ・ ラテ ¥570 ・ パン ¥350。毎日閉店時に固定費 ¥3,000。所持金がマイナスになると閉店です。</p><p>2日目にラテと販促、3日目にパン・商品開発・香り、5日目から資金 ¥40,000 で2号店とスタッフ管理を解放。30日ごとに決算します。</p><p>営業中もこの画面を開くと時間が止まります。進行はこのブラウザに自動保存。</p><b>最初から遊ぶ</b><small>どちらも初期在庫つき。今の記録は確認後に消えます。</small>'+btn('かんたん ｜ 完成品を仕入れる','restart(false)','wide')+btn('本格 ｜ 豆と牛乳でラテを作る','restart(true)','wide'))
+ '<p>今の遊び方　'+(game.hard?'素材から作る':'かんたん')+'</p><p>珈琲 ¥450 ・ ラテ ¥570 ・ パン ¥350。毎日閉店時に固定費 ¥3,000。所持金がマイナスになると閉店です。</p><p>2日目にラテと販促、3日目にパン・商品開発・香り、5日目から資金 ¥40,000 で2号店とスタッフ管理を解放。30日ごとに決算します。</p><p>営業中もこの画面を開くと時間が止まります。進行はこのブラウザに自動保存。</p>')
 }
 function toggleOption(i){
  const key=['skip','refill','manual'][i]
  game[key]=!game[key];save();render();settings()
-}
-function restart(hard){
- if(!confirm('現在の記録を消して1日目から始めますか？'))return
- game=fresh(hard);seed();speed=1;nextView()
 }
 function nextView(){
  night=0;walkers=[];elapsed=0;notice='';$('gain').hidden=true;modal.close();save();render()
@@ -871,7 +1041,7 @@ function report(g=game){
  (! (g.day%30)?'<h2>月間の現金増減　'+yen(g.month)+'</h2>':'')+
  '<p>'+(g.miss.some(Boolean)?menu[g.miss.indexOf(Math.max(...g.miss))]+'の注文を逃しました。明日は在庫に注目。':g.waste?'期限切れが出ました。少しずつ仕入れてみましょう。':'品切れも廃棄もゼロ！')+'</p>'+(g===game?tomorrowButton():''))
 }
-function tomorrowButton(){return game.cash<0?btn('再挑戦へ','settings()','hot'):btn('翌朝へ →','tomorrow()','primary')}
+function tomorrowButton(){return game.cash<0?btn('タイトルへ','returnHome()','hot'):btn('翌朝へ →','tomorrow()','primary')}
 function tomorrow(){
  if(game.phase!=='done'||game.cash<0)return
  const {day,month,seen,sold,miss,waste,bought,autoCost,spent,sales,branch,staff,booking}=game
@@ -995,19 +1165,17 @@ function render(){
   sync(b.id,name+' <b>'+a.length+'</b><small>'+(done?'残り':(cost>g.cash?'不足 ':'＋'+g.lot+' ')+yen(cost))+'</small><small>'+(due?'本日期限 '+due:'保存 '+life()[i]+'日')+'</small>')
  })
  sync('actions',done?'':btn(g.day<2?'🔒 2日目に販促':g.ad?['','ポスター掲示中','香り演出中'][g.ad]:'店頭の販促','promo()','',g.day<2||!!g.ad)+btn(g.staff?'駅前店の人事':g.day<5?'🔒 5日目に2号店':'2号店 ¥40,000','team()','',!g.staff&&(g.day<5||g.cash<40000)))
- $('tip').textContent=saveError?'保存できません。ブラウザの設定をご確認ください。':done?
+ $('tip').textContent=saveError?'自動保存できません。設定からファイルに書き出してください。':done?
  '本日 '+yen(balance())+(g.day%30?'':' ／ 月間 '+yen(g.month))+(g.cash<0?'　資金不足':g.hold?'　停止中':'　まもなく翌朝へ'):
  (noticeUntil>world&&notice)||'数量を選び、商品をタップで即仕入れ。'+(g.refill?'朝の自動補充 ON':'自動補充は設定から。')
  sync('summary',g.previous?btn('前日の日報　'+yen(balance(g.previous))+(g.previous.day%30?'':' ・ 月次決算'),'report(game.previous)'):'')
 }
-if(!game.ideas||(!has(2)&&game.ideas.includes(0)&&!game.recipes[0])){resetMarket();save()}
-speed=game.speed||1
 let last=performance.now(),world=0
 function frame(now){
  const dt=Math.min(100,now-last)
  if(dt>=32){
   last=now
-  if(!document.hidden&&!modal.open&&game.phase!=='paused'){
+  if(active>=0&&!document.hidden&&!modal.open&&game.phase!=='paused'){
    world+=dt
    if(game.phase==='open'){
     elapsed+=dt*speed
@@ -1022,5 +1190,5 @@ function frame(now){
  }
  requestAnimationFrame(frame)
 }
-render();scene(0);if(game.checkpoint)checkpoint();requestAnimationFrame(frame)
+home();requestAnimationFrame(frame)
 </script></html>
