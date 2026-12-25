@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>波止場珈琲 | 7日間の仕入れ実習</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f6f3e9;color:#153f39;font:16px/1.65 system-ui,sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:880px;margin:auto;padding:16px}
+header,.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+header{margin-bottom:14px}
+h1{font: bold 22px serif;letter-spacing:.12em;margin:0}
+h2{font-size:18px;margin:0 0 10px}
+small,summary{font-size:13px}
+.hero{background:#133f39;color:#fff9e5;position:relative;overflow:hidden;border-radius:20px;padding:22px;isolation:isolate}
+svg{position:absolute;right:0;bottom:0;height:100%;width:53%;z-index:-1}
+strong{font-size:32px;display:block;line-height:1.4}
+label,.tag{font-size:13px;font-weight:bold;letter-spacing:.06em}
+.tag{color:#ffcd79}
+section,details{margin:14px 0;background:#fffef8;border:1px solid #deded1;padding:18px;border-radius:18px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+button,input,summary{cursor:pointer;touch-action:manipulation}
+button{font:inherit;font-weight:bold;border:0;border-radius:12px;color:inherit;background:#e7efe5;min-height:46px;padding:8px 14px}
+button:active{transform:translateY(1px)}
+button:disabled{opacity:.5}
+.primary{background:#ffbd69;color:#372b1a;width:100%;margin-top:12px}
+input{width:100%;accent-color:#146454;margin:12px 0;height:26px}
+p{font-size:14px;margin:8px 0}
+#hint{background:#e8f0e6}
+#hint button{background:#175349;color:white;width:100%}
+#result{border-left:4px solid #d68037;padding-left:12px;margin-top:16px;font-size:14px}
+#result:empty{display:none}
+table{width:100%;border-collapse:collapse;font-size:14px;text-align:right}
+th,td{padding:7px 0;border-bottom:1px solid #e5e4db}
+th:first-child,td:first-child{text-align:left}
+details{margin-top:0}
+summary{font-weight:bold}
+[hidden]{display:none!important}
+@media(max-width:650px){.grid{display:block}section{padding:15px}.hero{padding:16px}svg{width:46%}strong{font-size:28px}table{font-size:12px}}
+</style>
+<main>
+<header><h1>波止場珈琲</h1><small>経営実習　/　全7日</small></header>
+<div class="hero">
+<svg viewBox="0 0 220 150" preserveAspectRatio="xMaxYMax meet" aria-hidden="true">
+<circle cx="150" cy="58" r="43" fill="#ffbd69"/>
+<path d="M0 99L46 69L97 97L178 75L220 40V150H0" fill="#33766b"/>
+<path d="M0 105Q45 90 100 105T220 99V150H0" fill="#72b8af"/>
+<path d="M14 120h40m80 13h60m-22-20h40M45 141h68" stroke="#fff0bd" stroke-width="3" stroke-linecap="round"/>
+<path d="M31 57q6-7 13 0q7-7 13 0M69 31q6-6 12 0q7-6 13 0" fill="none" stroke="#ffebbb" stroke-width="3"/>
+<path d="M135 85q34-5 17 18q-6 6-21 4" fill="none" stroke="#fff6df" stroke-width="8"/>
+<path d="M65 78H141Q140 123 110 123H95Q68 123 65 78" fill="#fff6df"/>
+<ellipse cx="103" cy="78" rx="36" ry="7" fill="#673e29" stroke="#fff6df" stroke-width="4"/>
+<path d="M95 62q-11-7 0-18m17 17q-11-9 0-20" stroke="#fff6df" fill="none" stroke-width="4" stroke-linecap="round"/>
+</svg>
+<div class="tag" id="day"></div>
+累計利益<strong id="score"></strong>
+<small id="rival"></small>
+</div>
+<div id="result" role="status"></div>
+<div class="grid" id="play">
+<section>
+<h2 id="forecast"></h2>
+<div class="row"><label for="qty">仕入れ数</label><b id="cost"></b></div>
+<input type="range" id="qty" min="0" max="60" value="30">
+<div class="row"><button id="less" aria-label="1杯減らす">−</button><strong id="cups"></strong><button id="more" aria-label="1杯増やす">＋</button></div>
+<button class="primary" id="openDay">この数で営業する →</button>
+<p>販売 500円 ／ 原価 200円 ／ 固定費 4,000円</p>
+<small>余った分は当日廃棄。7日間の利益で副店長に挑戦。</small>
+</section>
+<section id="hint">
+<h2>副店長の提案</h2>
+<p id="scenarios"></p>
+<button id="reveal">自分で予想してから提案を見る</button>
+<div id="advice" hidden><strong id="best"></strong><p id="why"></p><button id="apply">提案を採用する</button></div>
+<p>副店長は予報だけを見て、平均利益が最大になる数を選びます。</p>
+</section>
+</div>
+<section id="log" hidden>
+<h2>営業日報</h2>
+<table><thead><tr><th>曜日</th><th>需要</th><th>仕入</th><th>廃棄</th><th>利益</th><th>副店長</th></tr></thead><tbody id="rows"></tbody></table>
+<p>副店長の列は同じ需要で営業した場合の利益です。</p>
+<button id="reset">同じ条件でやり直す</button>
+</section>
+<details><summary>実習ノート　利益と期待値の計算</summary>
+<p>販売数 ＝ 仕入れ数と需要の小さい方。1日の利益 ＝ 販売数 × 500 − 仕入れ数 × 200 − 4,000。</p>
+<p>予報の3通りは同じ確率と仮定します。3つの利益の平均が期待値です。利益が同じ場合は少ない仕入れを優先します。実習用に実際の需要は固定してあります。</p>
+<p>例　30杯仕入れて24杯売れた日は、12,000 − 6,000 − 4,000 ＝ 2,000円。廃棄分の原価は仕入れに含まれます。</p></details>
+<small id="save">営業結果はこのブラウザに保存されます。</small>
+</main>
+<script>
+const $ = id => document.getElementById(id)
+const yen = n => Math.round(n).toLocaleString('ja-JP')+'円'
+const forecasts = [
+ ['晴れ', [24,32,40]],['雨',[12,18,24]],['曇り',[18,27,33]],
+ ['晴れ',[26,35,42]],['雨',[16,22,31]],['朝市',[32,44,58]],['休日',[30,39,51]]
+]
+const actual = [24,24,27,42,16,58,39]
+const days = '月火水木金土日'
+const key = 'harbor-v1'
+let orders = []
+function warn(){ $('save').textContent='保存機能が利用できません。画面を閉じると進捗が消えます。' }
+try {
+ const saved = JSON.parse(localStorage.getItem(key))
+ if(Array.isArray(saved) && saved.length<=7 && saved.every(q=>Number.isInteger(q)&&q>=0&&q<=60)) orders=saved
+} catch {warn()}
+
+function profit(q,d){return Math.min(q,d)*500-q*200-4000}
+function expected(q,options){return options.reduce((s,d)=>s+profit(q,d),0)/options.length}
+function recommend(options){
+ let best=0
+ for(let q=1;q<=60;q++) if(expected(q,options)>expected(best,options)) best=q
+ return best
+}
+function update(){
+ const q=$('qty').valueAsNumber
+ $('cups').textContent=q+'杯'
+ $('cost').textContent='仕入額 '+yen(q*200)
+ $('less').disabled=q===0
+ $('more').disabled=q===60
+ if(orders.length===7)return
+ const options=forecasts[orders.length][1], best=recommend(options)
+ $('best').textContent=best+'杯'
+ $('why').textContent='期待利益は提案で'+yen(expected(best,options))+'、現在の選択で'+yen(expected(q,options))+'です。'
+}
+function render(){
+ const i=orders.length
+ let total=0,rival=0,last=''
+ $('rows').innerHTML=orders.map((q,j)=>{
+  const d=actual[j], p=profit(q,d), b=profit(recommend(forecasts[j][1]),d)
+  total+=p
+  rival+=b
+  last=days[j]+'曜の結果　'+Math.min(q,d)+'杯販売・'+Math.max(q-d,0)+'杯廃棄・品切れで逃した注文 '+Math.max(d-q,0)+'杯。利益 '+yen(p)
+  return '<tr>'+[days[j],d,q,Math.max(q-d,0),yen(p),yen(b)].map(x=>'<td>'+x+'</td>').join('')+'</tr>'
+ }).join('')
+ $('score').textContent=yen(total)
+ $('rival').textContent='副店長 '+yen(rival)
+ $('log').hidden=!i
+ $('play').hidden=i===7
+ $('result').textContent=last
+ if(i===7){
+  $('day').textContent='7日間終了'
+  $('result').textContent+=' ／ '+(total===rival?'引き分け':yen(Math.abs(total-rival))+'差であなたの'+(total>rival?'勝ち':'負け'))
+  return
+ }
+ const [weather,options]=forecasts[i]
+ $('day').textContent='DAY 0'+(i+1)+'　'+days[i]+'曜日'
+ $('forecast').textContent=weather+'　需要予報 '+options[0]+'〜'+options[2]+'杯'
+ $('scenarios').textContent='需要は '+options.join('・')+'杯の3通り。各確率は1/3です。'
+ $('reveal').hidden=false
+ $('advice').hidden=true
+ $('qty').value=30
+ update()
+}
+function save(){
+ try{localStorage.setItem(key,JSON.stringify(orders))}catch{warn()}
+ render()
+}
+$('qty').oninput=update
+$('more').onclick=()=>{$('qty').stepUp();update()}
+$('less').onclick=()=>{$('qty').stepDown();update()}
+$('reveal').onclick=()=>{$('reveal').hidden=true;$('advice').hidden=false}
+$('apply').onclick=()=>{$('qty').value=recommend(forecasts[orders.length][1]);update()}
+$('openDay').onclick=()=>{
+ if(orders.length>=7)return
+ orders.push($('qty').valueAsNumber)
+ save()
+ $('openDay').disabled=true
+ setTimeout(()=>{$('openDay').disabled=false},500)
+}
+$('reset').onclick=()=>{if(confirm('日報を消して月曜日に戻りますか？')){orders=[];save()}}
+render()
+</script>
+</html>
