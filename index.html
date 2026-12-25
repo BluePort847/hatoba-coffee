@@ -59,12 +59,37 @@ input[type=number]{font:inherit;font-size:17px;width:85px;padding:9px;border-rad
 #buzz{position:absolute;bottom:9px;left:10px;max-width:94%;font-size:13px;padding:4px 10px;border-radius:12px;color:#fff8e3;background:#234d48ed}
 #kitchen button{width:100%;background:#ffdfac;margin-top:8px;font-size:14px}
 .trial{background:#ffebc5;border-radius:15px;padding:12px;margin:12px 0}
+body{background:repeating-linear-gradient(125deg,#dae7db 0 22px,#d6e4d7 22px 44px)}
+main{box-shadow:0 8px 42px #25443c20;background:#fffaf0}
+header{padding:6px 14px;background:#174b49}
+h1:before{content:'⚓';margin-right:7px;color:#fcce88;font-size:17px}
+#growth{display:flex;gap:6px;padding:8px 12px 0}
+#growth button{flex:1;font-size:13px;padding:6px 0;background:#e2eee5;color:#20584b}
+#growth button:first-child{flex:1.4;background:#28685d;color:#ffefcf}
+#letter{width:100%;background:#f6b463;border-radius:0}
+#flash{position:absolute;left:50%;top:21%;transform:translateX(-50%);border:2px solid #ffd080;border-radius:14px;width:max-content;max-width:90%;padding:10px 16px;background:#fff8e6;color:#6b391f;font-weight:bold;z-index:1}
+#view{overflow:hidden}
+#news{font-size:13px;padding:5px 12px}
+article{padding:8px 12px}
+#pop{margin:3px 0 7px}
+#kitchen button{min-height:38px;padding:6px}
+#stock{margin-bottom:0}
+#sheet .item button{flex-shrink:0}
+#sheet h2{color:#225748}
+@media(min-width:950px){
+ body{padding:5vh 0}
+ main{max-width:1100px;display:grid;grid-template-columns:56% 44%;min-height:0;grid-template-rows:auto auto auto auto auto auto 1fr;border-radius:24px;overflow:hidden;padding-bottom:12px}
+ header{grid-column:1/3;padding:12px 20px}
+ #view,#growth,#news,#order,#letter{grid-column:1}
+ article{grid-column:2;grid-row:2/8;padding:20px}
+}
 </style>
 <main>
 <header><h1>波止場珈琲</h1><b id="day"></b><button onclick="settings()">設定</button></header>
 <div id="view"><canvas width="1200" height="900" aria-label="港を見下ろす猫の喫茶店とお客さん"></canvas>
-<b id="clock"></b><b id="money"></b><span id="buzz" hidden></span><b id="gain" hidden></b></div>
+<b id="clock"></b><b id="money"></b><span id="buzz" hidden></span><span id="flash" hidden></span><b id="gain" hidden></b></div>
 <div id="news"></div><button id="order" onclick="ordersPanel()" hidden></button>
+<div id="growth"></div><button id="letter" hidden onclick="letter()"></button>
 <article>
 <div class="row" id="stats"></div><progress max="60" value="0"></progress>
 <button id="pop" onclick="ranking()"></button><div class="row" id="control"></div>
@@ -146,10 +171,117 @@ function table(x,y){
  oval(x,y-28,34,16,wood);oval(x,y-34,34,16,'#fff0b9')
  mug(x-7,y-35);oval(x+11,y-32,6,3,'#d89143')
 }
+function skyline(t){
+ const dusk=game.tick>43
+ rect(0,0,600,95,dusk?'#ffbe90':game.weather===1?'#b4ced4':'#bde9e6')
+ oval(425,dusk?74:53,26,26,dusk?'#ffebb5':'#ffefb1')
+ for(let j=0;j<5;j++){
+  const x=(t*4+j*157)%750-60,y=28+j%3*15
+  oval(x,y,29,6,'#fff9');oval(x-5,y-5,14,8,'#fff9')
+ }
+ for(let i=0;i<22;i++){
+  let x=i*32-28
+  oval(x,98,42,13+Math.sin(i*.8)*9,'#6fa99d')
+ }
+ rect(0,97,600,22,'#80d3cf')
+ for(const x of [24,120,322,540]){
+  oval(x,104,40,5,'#589599')
+  for(let j=0;j<3;j++){
+   let xx=x-24+j*16,y=85+5*(j%2)
+   rect(xx,y,15,102-y,cream)
+   poly(j===2?mint:'#d97656',xx-2,y,xx+7,y-8,xx+16,y)
+   rect(xx+5,y+5,5,6,mint)
+  }
+ }
+ poly(cream,142,108,149,44,163,44,170,108)
+ rect(147,62,18,10,'#e45d39');rect(145,85,22,10,'#e45d39')
+ rect(149,34,14,12,'#ffe986');rect(144,44,24,4,dark)
+ poly('#b54d36',143,34,156,23,169,34)
+ oval(156,109,28,6,'#548f87')
+}
+function cart(t){
+ const shop=game.level===1
+ oval(292,275,171,44,'#82573438')
+ for(let i=0;i<9;i++)line(60+i*65,226+Math.abs(i-4)*6,60+i*65,199+Math.abs(i-4)*6,wood,6)
+ if(shop){
+  box(146,169,175,111,85,'#ffebba','#eeae70','#ae6443')
+  rect(174,90,234,115,'#ac5637',6)
+  rect(185,97,211,101,cream)
+  rect(200,112,179,87,mint)
+  for(let k=0;k<4;k++)rect(206+k*43,119,37,64,'#a9d4c3')
+  poly('#2a6961',145,93,219,43,387,43,437,94)
+  poly('#f5ae66',168,92,224,54,380,54,414,92)
+  rect(389,116,33,94,wood);rect(397,124,18,35,cream)
+  table(135,311);cat(92,308,3,t,.78)
+ }
+ for(const x of [199,381])line(x,102,x,237,wood,9)
+ cat(286,227,0,t*.6,1.48)
+ box(180,214,170,47,61,'#f9d792','#c96d43','#965036')
+ for(let i=0;i<10;i++)line(188+i*17,230+i*7.82,188+i*17,269+i*7.82,'#e69357',12)
+ at(222,242,1,()=>{
+  c.transform(1,.46,0,1,0,0)
+  rect(0,0,96,33,mint,5);c.fillStyle=cream;c.font='bold 17px Georgia';c.fillText('HATOBA',7,22)
+ })
+ for(const [x,y] of [[197,284],[335,347]]){
+  if(shop)continue
+  oval(x,y,20,24,dark);oval(x,y,14,18,'#bb784a')
+  for(let k=0;k<8;k++)line(x,y,x+14*Math.cos(k*tau/8),y+17*Math.sin(k*tau/8),cream,2)
+  oval(x,y,5,6,'#754630')
+ }
+ rect(207,167,38,46,mint,5);rect(213,176,26,27,dark,4);mug(225,203)
+ for(let j=0;j<3;j++)mug(289+j*19,243+j*8)
+ for(let j=0;j<11;j++){
+  const x=169+j*22,color=j%2?'#fff1cd':shop?'#358275':'#e96d47'
+  poly(color,x,136,x+22,136,x+9+22,92,x+9,92)
+  rect(x,135,22,10,color);oval(x+11,145,11,9,color)
+ }
+ rect(229,77,130,33,'#673f32',8);rect(232,80,124,27,cream,6)
+ c.fillStyle=dark;c.font='bold 17px Georgia';c.fillText('C O F F E E',245,100)
+ for(let j=0;j<4;j++)oval(223+Math.sin(t*3+j)*4,169-(t*22+j*12)%36,4,6,'#fffc')
+ plant(157,253,.95);plant(399,289,.9)
+ for(let j=0;j<2;j++){line(45+j*500,290,45+j*500,165,dark,6);oval(45+j*500,162,13,15,'#fff2b3')}
+}
+function terrace(t){
+ table(103,332);cat(58,333,1,t,.85)
+ line(104,300,104,187,wood,5)
+ for(let j=0;j<6;j++)poly(j%2?cream:'#eb6d50',103,178,35+j*23,217,58+j*23,217)
+ plant(190,361,.84)
+}
+function upstairs(t){
+ const grand=game.level===5
+ box(52,91,123,236,33,'#ffdb9d',wood,mint)
+ poly(grand?'#20564e':'#bc6147',52,91,52,17,288,-92,288,-18)
+ for(let i=0;i<4;i++){
+  const x=66+i*53,y=26-i*24
+  rect(x,y,42,45,cream,4);rect(x+5,y+5,32,34,'#ffbd62',3)
+  rect(x+18,y,5,43,wood)
+ }
+ for(let i=0;i<8;i++)line(175+i*33,145-i*15,175+i*33,120-i*15,wood,5)
+ line(175,120,410,12,wood,6)
+ cat(226,105,4,t,.8);plant(298,69,.65)
+ if(grand){
+  poly('#20564e',288,-83,554,39,554,135,288,13)
+  for(let i=0;i<5;i++)rect(305+i*50,-55+i*23,39,62,'#ffe68e',8)
+  at(330,0,1,()=>{c.transform(1,.46,0,1,0,0);rect(0,0,220,36,'#173e3d',6);c.fillStyle='#ffde88';c.font='bold 21px Georgia';c.fillText('HATOBA  GRAND',13,25)})
+ }
+}
+function fittings(t){
+ if(has(0)){rect(165,180,20,24,wood,4);oval(175,178,13,6,dark);line(175,173,189,167,dark,4)}
+ if(has(1)){rect(424,159,39,64,mint,4);rect(427,163,33,55,'#d7efe0',4);rect(431,184,5,13,wood)}
+ if(has(2)){rect(373,157,44,38,'#bf5937',9);rect(379,166,32,21,dark,5);oval(395,181,11,4+2*Math.sin(t*5),'#ffb52e')}
+ if(has(3)){rect(58,265,68,56,wood,5);rect(62,269,60,48,mint);at(90,301,2,()=>mug(0,0))}
+ if(has(4)){rect(128,218,38,36,'#544447',4);rect(130,222,34,6,'#eeb75a');mug(146,249)}
+ if(has(5)){table(476,350);cat(519,348,1,t,.78)}
+ if(has(6)){at(45+(t*65)%510,415,1,()=>{rect(0,-24,75,23,'#dd6041',10);rect(14,-39,43,20,mint,9);for(let x of [15,57])oval(x,0,9,9,dark)})}
+ if(game.flowers)for(let j=0;j<8;j++){const x=145+j*13;line(x,325,x,310,mint);oval(x,309,7,7,j%2?'#e96366':'#fff3a1')}
+ if(game.gold){oval(410,271,20,6,wood);rect(404,249,12,19,'#ffca34');oval(410,246,18,13,'#f6af24');oval(410,240,19,6,'#ffea7d')}
+}
+
 function scene(t){
  const g=c.createLinearGradient(0,0,0,450)
  g.addColorStop(0,'#b5e4dd');g.addColorStop(.24,'#6bc4c9');g.addColorStop(1,'#35959b')
  rect(0,0,600,450,g)
+ skyline(t)
  for(let i=0;i<80;i++)rect((i*73+t*5)%650-40,i*37%450,10+i%25,2,'#ffffff55',2)
  for(const [x,y] of [[65,119],[516,117]])at(x,y+3*Math.sin(t+x),1,()=>{
   oval(0,8,31,4,'#fff6');poly(wood,-25,0,25,0,15,9,-15,9)
@@ -161,6 +293,10 @@ function scene(t){
  }
  box(-100,293,430,440,40,'#d4b893','#877066','#947561')
  for(let i=0;i<12;i++)line(-100+i*40,293+i*18.4,340+i*40,91+i*18.4,'#c3a783')
+ if(game.level<2)cart(t)
+ else{
+ c.save()
+ if(game.level>=4){c.translate(60,95);c.scale(.8,.8)}
  box(46,239,266,246,19,'#e9af71','#9a533c','#b66945')
  for(let i=0;i<13;i++)line(46+i*20,239+i*9.2,292+i*20,126+i*9.2,'#d79055')
  // Plaster walls and striped awning
@@ -202,6 +338,11 @@ function scene(t){
  if(game.sold[0])cat(126,260,2,0,.78)
  if(game.sold[1])cat(367,325,4,0,.78)
  plant(247,333,.83);plant(469,286,.76)
+ if(game.level>=3)terrace(t)
+ if(game.level>=4)at(32,-24,.82,()=>upstairs(t))
+ c.restore()
+ }
+ fittings(t)
  if(game.ad===1){rect(412,272,38,50,wood,4);rect(416,276,30,40,mint);mug(431,300)}
  if(game.ad===2)for(let i=0;i<4;i++)oval(270+Math.sin(t+i)*10,110-(t*28+i*15)%60,6,10,'#fffd')
  for(const v of walkers){
@@ -214,7 +355,7 @@ function scene(t){
   if(v.buy&&a>2)mug(x+14,y-12)
  }
  game.line.forEach((guest,i)=>cat(365+i*36,253+i*18,guest.kind,t*1.7,.81))
- if(game.tick<4){cat(113+Math.sin(t*.8)*18,361+Math.sin(t*.8)*9,4,t*4,1.15);cat(482,320,3,t,.96)}
+ if(game.tick<4&&game.level<4){cat(113+Math.sin(t*.8)*18,361+Math.sin(t*.8)*9,4,t*4,1.15);cat(482,320,3,t,.96)}
  if(game.weather===1)for(let i=0;i<50;i++){
   let x=(i*127+600-t*60%600)%600,y=(i*79+t*290)%450
   line(x,y,x-4,y+11,'#fffa')
@@ -224,18 +365,18 @@ function scene(t){
 const key='hatoba-island-2', price=[450,570,350], menu=['珈琲','ラテ','パン']
 let walkers=[],speed=1,elapsed=0,notice='',gainTimer,saveError=false
 function morning(){
- return {created:null,plates:Array(10).fill(0),research:0,ingredients:0,line:[],visitor:false,post:"",sale:false,delivery:null,review:"",tick:0,phase:'open',booking:null,autoCost:0,weather:Math.floor(Math.random()*3),event:Math.floor(Math.random()*3),
+ return {reward:0,notes:[],story:-1,decision:'',created:null,plates:Array(25).fill(0),research:0,ingredients:0,line:[],visitor:false,post:"",sale:false,delivery:null,review:"",tick:0,phase:'open',booking:null,autoCost:0,weather:Math.floor(Math.random()*3),event:Math.floor(Math.random()*3),
   seen:0,sold:[0,0,0],miss:[0,0,0],sales:0,ad:0,spent:0,waste:0,bought:0,branch:0}
 }
 function fresh(hard=false){
  return {...morning(),weather:0,event:0,hard,cash:20000,day:1,month:0,
- ...defaults(),intro:true,stock:[[],[],[]],staff:null}
+ ...defaults(),level:0,intro:true,stock:[[],[],[]],staff:null}
 }
 let game
 try{game=JSON.parse(localStorage.getItem(key))}catch{}
 const names=()=>game.hard?['豆','牛乳','パン']:menu
 const costs=()=>game.hard?[90,65,130]:[90,155,130]
-const life=()=>game.hard?[14,3,1]:[14,2,1]
+const life=()=>[14,(game.hard?3:2)+Number(has(1)),1+Number(has(1))]
 function add(i,n){
  const a=game.stock[i]
  for(let j=0;j<n;j++)a.push(game.day+life()[i]-1)
@@ -248,11 +389,13 @@ function unlock(){
 }
 if(!game){game=fresh();seed()}
 function defaults(){
- return {intro:false,recipes:Array(10).fill(0),ideas:null,wish:null,special:null,regulars:0,viral:0,contract:0,manual:false,targets:null,rivals:[70,45,20,62,38,28],
+ return {level:2,gear:[],week:weekData(),coupon:false,flowers:false,gold:false,breads:0,contracts:0,intro:false,recipes:Array(25).fill(0),ideas:null,wish:null,special:null,regulars:0,viral:0,contract:0,manual:false,targets:null,rivals:[70,45,20,62,38,28],
   skip:false,firstLunch:false,lot:5,pop:25,branchPop:25,refill:false,previous:null,hold:false}
 }
 // Keep the original clock, staff and inventory when loading a 2.0 game.
 game={...morning(),...defaults(),...game}
+while(game.recipes.length<25)game.recipes.push(0)
+while(game.plates.length<25)game.plates.push(0)
 if(game.phase==='ready')game.phase='open'
 let night=0,noticeUntil=0
 function save(){
@@ -264,7 +407,7 @@ function show(title,html){
  if(!modal.open)modal.showModal()
 }
 function settings(){
- show('お店の設定　v2.2',
+ show('お店の設定　v3.0',
  (game.firstLunch?btn('中間報告で停止　'+(game.skip?'OFF':'ON'),'toggleOption(0)','wide'):'<p>最初のお昼に自動で止まり、その後の停止を選べます。</p>')+
  btn('おまかせ補充　'+(game.refill?'ON':'OFF'),'toggleOption(1)','wide')+
  btn('補充する数量を設定','supplies()','wide')+
@@ -307,24 +450,68 @@ const dishes=[
  ['🍲','漁師のスープ',3400,650,250,6],
  ['🍰','レモンチーズケーキ',4200,650,235,4]
 ]
+// Secret dishes are earned, never rolled in the paid development pool.
+const secrets=[
+ ['🍓','いちごのタルト','プリンを開発',g=>g.recipes[5]],
+ ['🧇','朝市ワッフル','ミルを購入',g=>has(0)],
+ ['🥨','潮風プレッツェル','売店に改装',g=>g.level>=1],
+ ['🍞','はちみつトースト','パンを累計30個販売',g=>g.breads>=30],
+ ['🍧','しろくま氷','冷蔵庫を購入',g=>has(1)],
+ ['🥧','焼きたてアップルパイ','オーブンとケーキ',g=>has(2)&&g.recipes[9]],
+ ['🍹','港のレモネード','常連10人',g=>g.regulars>=10],
+ ['🥯','駅前ベーグル','駅前店を開業',g=>g.staff],
+ ['🍫','船長のショコラ','人気70以上',g=>g.pop>=70],
+ ['🍩','波のドーナツ','定期便を完遂',g=>g.contracts>0],
+ ['🌈','虹色クリームソーダ','レア5品とパフェ',g=>g.recipes.slice(10,20).filter(Boolean).length>=5&&g.recipes[6]],
+ ['👑','王様のナポリタン','ナポリタンを三つ星に',g=>g.recipes[1]===3],
+ ['🐾','肉球パンケーキ','パンケーキと常連20人',g=>g.recipes[4]&&g.regulars>=20],
+ ['💎','幻のブルーマウンテン','黄金のカップと高速マシン',g=>g.gold&&has(4)],
+ ['🌙','月夜のティラミス','旗艦店と通常10品',g=>g.level===5&&g.recipes.slice(0,10).every(Boolean)]
+]
+secrets.forEach(([icon,name],i)=>dishes.push([icon,name,0,i<10?780:1250,i<10?280:420,i%7]))
+function discover(){
+ const g=game
+ if(g.day<3)return
+ secrets.forEach(([icon,name,hint,test],i)=>{
+  if(!g.recipes[i+10]&&test(g)){
+   g.recipes[i+10]=i<10?2:3
+   g.notes.push('新発見　'+icon+name)
+  }
+ })
+}
+function collection(){
+ let text=''
+ for(const [title,start,end] of [['定番',0,10],['レア',10,20],['伝説',20,25]]){
+  text+='<h2>'+title+'　'+game.recipes.slice(start,end).filter(Boolean).length+' / '+(end-start)+'</h2>'
+  for(let i=start;i<end;i++){
+   const [icon,name,,,cost]=dishes[i],known=game.recipes[i]
+   const hint=i<10?(i===0&&!has(2)?'オーブンを設置':'厨房ノートで開発'):secrets[i-10][2]
+   text+='<div class="item row"><div>'+(known||i<10?icon+' '+name:'？ 秘密の料理')+'<small>'+(known?levels(i)+' ・ 粗利 '+yen(dishes[i][3]-cost):hint)+'</small></div>'+
+   (known?btn(game.special===i?'提供中':'選ぶ','selectDish('+i+')','',game.phase==='done'):'')+'</div>'
+  }
+ }
+ show('レシピ図鑑','<p>秘密の料理は3日目以降の閉店時に判定します。</p>'+text)
+ modal.scrollTop=0
+}
+
 const occasions=['観光船','ランチ','朝市','おやつ時','晴れ','真夏日','雨']
 function matches(id,g=game){
  return [g.event===2,g.tick>=18&&g.tick<36,g.event===1,g.tick>=36&&g.tick<54,g.weather===0,g.weather===2,g.weather===1][dishes[id][5]]
 }
 function resetMarket(){
  const g=game
- const ids=dishes.map((_,i)=>i)
+ const ids=dishes.slice(0,10).map((_,i)=>i).filter(i=>i!==0||has(2)||g.recipes[0])
  const unknown=ids.filter(i=>!g.recipes[i])
  const pool=unknown.length?unknown:ids.filter(i=>g.recipes[i]<3)
  g.ideas=[]
  while(g.ideas.length<3&&pool.length)g.ideas.push(...pool.splice(Math.floor(Math.random()*pool.length),1))
- const known=ids.filter(i=>g.recipes[i])
+ const known=dishes.map((_,i)=>i).filter(i=>g.recipes[i])
  g.wish=known.length?known[Math.floor(Math.random()*known.length)]:null
 }
 function levels(id){return '★'.repeat(game.recipes[id])}
 function kitchen(){
  const g=game
- let body='<small>所持金 '+yen(g.cash)+'　図鑑 '+g.recipes.filter(Boolean).length+' / 10</small>'
+ let body='<small>所持金 '+yen(g.cash)+'　図鑑 '+g.recipes.filter(Boolean).length+' / 25</small>'
  if(g.wish!==null)body+='<p>本日のリクエスト　'+dishes[g.wish][1]+' '+g.plates[g.wish]+'/4食で常連＋2人</p>'
  if(g.created!==null){
   const d=dishes[g.created]
@@ -336,7 +523,7 @@ function kitchen(){
    body+='<div class="item row"><div><b>'+icon+' '+name+'</b><small>'+occasions[occasion]+'に人気 ・ 粗利 '+yen(sale-cost)+'</small></div>'+btn((g.recipes[id]?'改良 ':'開発 ')+yen(fee),'previewDish('+id+')','',g.cash<fee+3000)+'</div>'
   }
   body+='<small>固定費 ¥3,000 は手元に残します。</small>'
- }else body+='<p>全10品が三つ星になりました！</p>'
+ }else body+=has(2)?'<p>定番はすべて三つ星！</p>':'<p>次は石窯オーブンでピザを解放しよう。</p>'
  if(g.recipes.some(Boolean)){
   body+='<h2>本日のおすすめ</h2><small>1品を選んで飲み物やパンに追加販売。何度でも変更でき、翌日も続きます。</small>'
   dishes.forEach(([icon,name,fee,sale,cost,occasion],i)=>{
@@ -369,7 +556,7 @@ function serveSpecial(){
  const g=game,id=g.special
  if(id===null)return ''
  const [icon,name,fee,sale,cost]=dishes[id]
- const chance=.08+.045*g.recipes[id]+(matches(id)?.19:0)+(g.wish===id?.08:0)
+ const chance=.08+.03*g.level+(has(2)?.05:0)+(has(5)&&g.weather!==1?.1:0)+.045*g.recipes[id]+(matches(id)?.19:0)+(g.wish===id?.08:0)
  if(Math.random()>=chance)return ''
  g.plates[id]++;g.sales+=sale;g.cash+=sale-cost;g.ingredients+=cost
  if(g.wish===id&&g.plates[id]===4)g.regulars+=2
@@ -394,6 +581,148 @@ function morningDelivery(){
 const clamp=n=>Math.min(100,Math.max(0,n))
 const probability=pop=>10+Math.floor(pop*.7)
 const gauge=n=>'<span class="track"><i style="width:'+n+'%"></i></span>'
+// Store investments, in yen. Index zero is the starting cart.
+const stages=[
+ ['珈琲屋台',0],['窓辺の売店',30000],['木造喫茶店',100000],
+ ['海風テラス',300000],['二階建てカフェ',1000000],['港の旗艦店',3000000]
+]
+const gear=[
+ ['珈琲ミル',5000,'挽きたての香りで入店率アップ'],
+ ['冷蔵庫',15000,'次の仕入れからラテ・牛乳・パンの期限＋1日'],
+ ['石窯オーブン',25000,'ピザの開発解禁。料理の注文率＋5ポイント'],
+ ['大型看板',30000,'毎ターン通行人＋1人'],
+ ['高速マシン',80000,'行列からもう1人接客'],
+ ['テラス席',100000,'晴れと真夏日に料理の注文率＋10ポイント'],
+ ['ドライブスルー',500000,'10分ごとに追加の珈琲注文チャンス']
+]
+function has(i){return game.gear.includes(i)}
+function shopPlan(){
+ const g=game,next=stages[g.level+1]
+ let text='<div class="trial"><b>Lv.'+(g.level+1)+'　'+stages[g.level][0]+'</b>　'+yen(g.cash)+
+ '<small>改装ごとに通行人＋1人、料理の注文率＋3ポイント</small></div>'
+ if(next)text+=btn('次は '+next[0]+'　'+yen(next[1]),'invest(-1)','wide primary',g.phase==='done'||g.cash<next[1]+3000)
+ else text+='<p>港のシンボルが完成しました！</p>'
+ text+='<p>固定費 ¥3,000 を残して購入。閉店中は見学のみ。</p>'
+ gear.forEach(([name,fee,desc],i)=>{
+  const cost=equipmentCost(i)
+  text+='<div class="item row"><div><b>'+name+'</b><small>'+desc+'</small></div>'+btn(has(i)?'導入済':yen(cost),'invest('+i+')','',has(i)||g.phase==='done'||g.cash<cost+3000)+'</div>'
+ })
+ show('改装と設備',text)
+}
+function equipmentCost(i){return gear[i][1]-(i===1&&game.coupon?5000:0)}
+function invest(i){
+ const g=game,upgrade=i===-1
+ if(g.phase==='done'||(upgrade?!stages[g.level+1]:has(i)))return
+ const fee=upgrade?stages[g.level+1][1]:equipmentCost(i)
+ const name=upgrade?stages[g.level+1][0]:gear[i][0]
+ if(g.cash<fee+3000||!confirm(name+'に '+yen(fee)+' 支払いますか？'))return
+ g.cash-=fee;g.spent+=fee
+ if(upgrade)g.level++
+ else{g.gear.push(i);if(i===1)g.coupon=false}
+ if(i===2&&g.created===null&&!g.recipes[0]&&!g.ideas.includes(0))g.ideas=[0,...g.ideas.slice(0,2)]
+ save();render();modal.close();scene(world/1000)
+ celebrate(name+' 完成！')
+}
+let flashTimer
+function celebrate(message){
+ $('flash').textContent=message;$('flash').hidden=false
+ clearTimeout(flashTimer);flashTimer=setTimeout(()=>$('flash').hidden=true,4000)
+}
+function weekData(){return {cups:0,clean:0,star:false,first:false,awards:[]}}
+const goals=[
+ ['珈琲100杯',100,'¥5,000','cups'],['廃棄ゼロで3日営業',3,'冷蔵庫割引','clean'],
+ ['三つ星料理を提供',1,'花の飾り','star'],['港エリア首位で閉店',1,'黄金のカップ','first']
+]
+function weeklyClose(){
+ const g=game,w=g.week
+ w.cups+=g.sold[0]
+ if(!g.waste&&g.sales>0)w.clean++
+ if(g.plates.some((n,i)=>n&&g.recipes[i]===3))w.star=true
+ if(stores()[0][0]==='波止場珈琲')w.first=true
+ goals.forEach(([name,target,gift,k])=>{
+  if(Number(w[k])<target||w.awards.includes(k))return
+  w.awards.push(k)
+  let money=0
+  if(k==='cups')money=5000
+  if(k==='clean'){if(has(1)||g.coupon)money=2000;else g.coupon=true}
+  if(k==='star')g.flowers=true
+  if(k==='first')g.gold=true
+  g.cash+=money;g.reward+=money
+  g.notes.push(name+'達成　'+(money?yen(money):gift))
+ })
+}
+function journal(){
+ const g=game
+ let body='<p>第'+Math.ceil(g.day/7)+'週 ・ '+((g.day-1)%7+1)+'日目。閉店ごとに集計・自動受取。</p>'
+ for(const [name,target,gift,k] of goals){
+  const current=Math.min(target,Number(g.week[k]))
+  body+='<div class="item"><div class="row"><b>'+name+'</b>'+current+' / '+target+'</div><div class="row">'+gauge(current/target*100)+'<small>'+(g.week.awards.includes(k)?'達成済み':gift)+'</small></div></div>'
+ }
+ body+='<small>冷蔵庫は ¥5,000 引き。購入済み・割引保有時は ¥2,000。飾りは一度獲得するとずっと残ります。</small>'
+ if(g.notes.length)body+='<p>'+g.notes.join('<br>')+'</p>'
+ show('今週の目標',body)
+}
+// Story templates define cash cost, popularity gain and an alternative proposal.
+const stories=[
+ ['地元テレビの取材','ロケ弁を用意',1600,7,'閉店後の撮影を交渉'],
+ ['迷子の子猫','捜索ポスターを刷る',450,3,'常連の捜索隊に頼む'],
+ ['朝市の出店依頼','屋台を借りる',1800,8,'試食だけ出す'],
+ ['真夜中のジャズ','演奏家を招く',2000,9,'飛び入りを募る'],
+ ['港の清掃活動','参加者に差し入れ',950,5,'店先で協力を呼びかける'],
+ ['商店街の福引き','景品を提供',800,4,'共同スポンサーを探す'],
+ ['客船のお見送り','旗を飾る',650,4,'汽笛に合わせて歌う'],
+ ['旅する写真家','写真展を開催',1250,6,'一枚だけ飾る'],
+ ['子ども食堂','夕食を届ける',1500,7,'寄付を募る'],
+ ['花火大会','桟橋を借りる',2500,10,'穴場を案内する'],
+ ['地元農家の相談','規格外の桃を仕入れる',950,5,'試食会を提案'],
+ ['港の読書会','古本棚を置く',750,4,'本の交換会を提案'],
+ ['水兵さんの送別会','ケーキを贈る',1000,5,'寄せ書きを集める'],
+ ['路地裏マルシェ','店頭に花を飾る',600,3,'手作り市に誘う'],
+ ['灯台の記念日','記念ポストカードを刷る',1100,5,'記念スタンプを作る'],
+ ['駅伝の応援','ドリンクを配る',1450,6,'沿道で応援する'],
+ ['ラジオの生放送','番組を提供',2100,9,'お便りを送る'],
+ ['陶芸家の新作展','特製カップを注文',1650,7,'作品の展示を提案'],
+ ['地元紙の特集','広告枠を買う',1900,8,'コラムに応募'],
+ ['冬のイルミネーション','電飾を設置',1200,6,'手作りランタンに挑戦']
+]
+function letter(){
+ const g=game,[title,a,cost,points,b]=stories[g.story]
+ const odds=storyOdds()
+ const prize=storyPrize()
+ show('港の便り　'+title,g.decision?'<p>'+g.decision+'</p>':
+ '<p>今日の閉店まで。選ばなければ通常営業です。</p>'+
+ btn(a+'　'+yen(cost)+'<small>人気＋'+points+' ・ 常連＋1</small>','decide(1)','wide primary',g.cash<cost+3000)+
+ btn(b+'<small>無料 ・ 成功率 '+odds+'% で'+prize+'。失敗は人気−2</small>','decide(2)','wide')+
+ btn('通常営業を続ける','decide(0)','wide'))
+}
+function storyPrize(){
+ return ['翌日までSNS拡散','常連＋4人','協賛金 ¥1,500','人気＋8'][game.story%4]
+}
+function storyOdds(){return Math.min(90,40+Math.floor(game.pop/4)+game.regulars)}
+function decide(choice){
+ const g=game,[title,a,cost,points,b]=stories[g.story]
+ if(g.decision||g.phase==='done')return
+ let result='通常営業を選びました'
+ if(choice===1){
+  if(g.cash<cost+3000)return
+  g.cash-=cost;g.spent+=cost;g.pop=clamp(g.pop+points);g.regulars++
+  result=a+'　人気＋'+points+' ・ 常連＋1'
+ }else if(choice===2){
+  if(Math.random()*100<storyOdds()){
+   switch(g.story%4){
+    case 0:g.viral=Math.max(2,g.viral);break
+    case 1:g.regulars+=4;break
+    case 2:g.reward+=1500;g.cash+=1500;break
+    case 3:g.pop=clamp(g.pop+8);break
+   }
+   result=b+'　成功！ '+storyPrize()
+  }
+  else{g.pop=clamp(g.pop-2);result=b+'　失敗、人気−2'}
+ }
+ g.decision=title+'　'+result;g.notes.push(g.decision)
+ modal.close();save();render();celebrate(result)
+}
+
 function stockTargets(){return game.targets||[game.hard?27:15,12,8]}
 function supplies(){
  show('朝の目標在庫', '<p>翌朝、不足分だけを上から順に発注します。固定費 ¥3,000 を残します。予約分も含めて設定してください。</p>'+
@@ -478,7 +807,9 @@ function promo(){
  btn((game.day<3?'3日目から解放':'香りでお誘い　¥400')+'<br><small>飲み物の注文率アップ。雨の日に効果大</small>','advertise(2)','wide',game.cash<400||!!game.ad||game.day<3))
 }
 function advertise(id){
- game.ad=id;game.spent=id===1?800:400;game.cash-=game.spent;modal.close();save();render()
+ const fee=id===1?800:400
+ if(game.ad||game.cash<fee||game.phase==="done")return
+ game.ad=id;game.spent+=fee;game.cash-=fee;modal.close();save();render()
 }
 const staffNames=['ミケ','ソラ','モモ'], traits=['接客好き','手際抜群','勉強家']
 function team(){
@@ -524,16 +855,19 @@ function settle(){
  }
  g.stock=g.stock.map(a=>a.filter(d=>{if(d<=g.day){g.waste++;return false}return true}))
  closeReview();g.line=[]
+ g.breads+=g.sold[2]
+ weeklyClose();discover()
+ if(g.notes.length)celebrate(g.notes[g.notes.length-1])
  g.cash-=3000;g.phase='done';g.month+=balance()
  walkers=[];night=0;g.hold=false
  if(g.cash<0)report()
 }
-function balance(g=game){return g.sales-(g.ingredients||0)-(g.research||0)-g.spent-g.bought-3000+g.branch}
+function balance(g=game){return g.sales+(g.reward||0)-(g.ingredients||0)-(g.research||0)-g.spent-g.bought-3000+g.branch}
 function report(g=game){
  show(g.day%30?'閉店　'+g.day+'日目':'月次決算　'+g.day/30+'か月目',
  '<p>'+(g.review||'')+'</p><p>'+[g.post,g.delivery,bookingLabel(g)].filter(Boolean).join(' ／ ')+'</p><p>通行 '+g.seen+'人 ・ 販売 '+(g.sold.reduce((a,b)=>a+b)+(g.plates||[]).reduce((a,b)=>a+b,0))+'点 ・ 廃棄 '+g.waste+'点</p>'+
  menu.slice(0,available(g)).map((m,i)=>'<div class="item row">'+m+' '+g.sold[i]+'点 <small>品切れで逃した注文 '+g.miss[i]+'件</small>'+yen(g.sold[i]*price[i])+'</div>').join('')+
- kitchenReport(g)+'<p>仕入れ '+yen(g.bought)+'（自動 '+yen(g.autoCost)+'） ／ 販促・投資 '+yen(g.spent)+'<br>固定費 ¥3,000'+(g.staff?' ／ 2号店の収支 '+yen(g.branch):'')+'</p><h2>今日の現金増減　'+yen(balance(g))+'</h2>'+
+ (g.notes?.length?'<div class="trial">'+g.notes.join('<br>')+'</div>':'')+kitchenReport(g)+'<p>仕入れ '+yen(g.bought)+'（自動 '+yen(g.autoCost)+'） ／ 販促・投資 '+yen(g.spent)+'<br>固定費 ¥3,000'+(g.staff?' ／ 2号店の収支 '+yen(g.branch):'')+'</p><h2>今日の現金増減　'+yen(balance(g))+'</h2>'+
  (! (g.day%30)?'<h2>月間の現金増減　'+yen(g.month)+'</h2>':'')+
  '<p>'+(g.miss.some(Boolean)?menu[g.miss.indexOf(Math.max(...g.miss))]+'の注文を逃しました。明日は在庫に注目。':g.waste?'期限切れが出ました。少しずつ仕入れてみましょう。':'品切れも廃棄もゼロ！')+'</p>'+(g===game?tomorrowButton():''))
 }
@@ -541,19 +875,19 @@ function tomorrowButton(){return game.cash<0?btn('再挑戦へ','settings()','ho
 function tomorrow(){
  if(game.phase!=='done'||game.cash<0)return
  const {day,month,seen,sold,miss,waste,bought,autoCost,spent,sales,branch,staff,booking}=game
- game.previous={intro:game.intro,plates:game.plates,wish:game.wish,ingredients:game.ingredients,research:game.research,review:game.review,post:game.post,delivery:game.delivery,day,month,seen,sold,miss,waste,bought,autoCost,spent,sales,branch,staff:!!staff,booking}
+ game.previous={reward:game.reward,notes:game.notes,intro:game.intro,plates:game.plates,wish:game.wish,ingredients:game.ingredients,research:game.research,review:game.review,post:game.post,delivery:game.delivery,day,month,seen,sold,miss,waste,bought,autoCost,spent,sales,branch,staff:!!staff,booking}
  if(game.day%30===0)game.month=0
- Object.assign(game,morning());game.day++;unlock();resetMarket();townDay();book();morningDelivery();nextView()
+ Object.assign(game,morning());game.day++;if(game.day%7===1)game.week=weekData();unlock();resetMarket();townDay();book();morningDelivery();nextView()
 }
 function tick(){
  const g=game
- const n=2+Math.floor(Math.random()*3)+(g.event===1&&g.tick<24?2:0)-(g.weather===1?1:0)
+ const n=2+g.level+Number(has(3))+Math.floor(Math.random()*3)+(g.event===1&&g.tick<24?2:0)-(g.weather===1?1:0)
  g.seen+=n
  const r=Math.random(), bread=g.tick>=18&&g.tick<36?.49:.14
  const i=available()===1?0:available()===2?+(r<.4):r<bread?2:r<bread+(1-bread)*(g.weather===2?.72:.4)?1:0
  const boost=g.ad===1?(g.event===1?.08:.05):g.ad===2&&i!==2?(g.weather===1?.14:.06):0
  // Walk-ins join a FIFO queue. A returning guest may join behind them.
- const chance=.19+boost+(g.event===2&&g.tick>36?.12:0)+(g.viral?.09:0)-(g.sale?.06:0)
+ const chance=.19+(has(0)?.035:0)+boost+(g.event===2&&g.tick>36?.12:0)+(g.viral?.09:0)-(g.sale?.06:0)
  const wants=Math.random()<1-Math.pow(1-chance,n)
  const kind=1+Math.floor(Math.random()*4)
  if(wants)g.line.push({item:i,kind})
@@ -573,10 +907,17 @@ function tick(){
   g.post=ok?'人気配信者がラテを紹介！':'配信者が来店。ラテは売り切れ…'
   if(ok){g.viral=3;g.pop=clamp(g.pop+4)}
  }
+ if(has(4)&&g.line.length){const extra=g.line.shift();if(fulfill(extra.item,1))serveSpecial()}
+ if(has(6)&&Math.random()<.3){g.seen++;fulfill(0,1)}
  g.tick++
+ if(g.tick===6&&g.day>1){
+  if(!g.deck?.length)g.deck=stories.map((_,i)=>i)
+  g.story=g.deck.splice(Math.floor(Math.random()*g.deck.length),1)[0]
+ }
  if(g.tick===12&&g.contract&&g.day>=g.startDay){
   const supplied=fulfill(0,5)
   g.contract=supplied===5?g.contract-1:0
+  if(!g.contract&&supplied===5)g.contracts++
   g.delivery='定期便 '+supplied+'/5杯 '+(supplied<5?'契約終了':g.contract?'納品済み':'契約完了！')
  }
  if(g.tick===36&&g.booking&&g.booking.filled===null){
@@ -611,7 +952,7 @@ function render(){
  $('news').textContent=['港町の平日。お昼はパンを買う人が増えます。','港で朝市！ 午前中は通りがにぎわいます。','夕方に観光船が到着。帰り道にひと休み。'][g.event]
  $('stats').innerHTML='<b>売上 '+yen(g.sales)+'</b><small>通行 '+g.seen+'人　販売 '+(g.sold.reduce((a,b)=>a+b)+(g.plates||[]).reduce((a,b)=>a+b,0))+'点</small>'
  document.querySelector('progress').value=g.tick
- if(g.intro&&g.day===1)$('news').textContent='初日は珈琲専門店。30杯分の在庫つき。明日はラテ！'
+ if(g.intro&&g.day===1)$('news').textContent='まずは珈琲30杯分。最初の改装は手元資金 ¥33,000 から。'
  if(g.intro&&g.day===2)$('news').textContent='ラテ解禁！ 10杯分プレゼント。明日はパンと商品開発。'
  const order=$('order')
  order.hidden=!g.booking;order.textContent=bookingLabel(g)
@@ -622,6 +963,11 @@ function render(){
   const el=$(id)
   if(el.lastMarkup!==html){el.innerHTML=html;el.lastMarkup=html}
  }
+ sync('growth',btn('Lv.'+(g.level+1)+' '+stages[g.level][0]+'<small>改装・設備</small>','shopPlan()')+
+ btn('今週の目標<small>'+g.week.awards.length+' / 4 達成</small>','journal()')+
+ btn('図鑑<small>'+g.recipes.filter(Boolean).length+' / 25 品</small>','collection()'))
+ $('letter').hidden=done||g.story<0||!!g.decision
+ if(g.story>=0)$('letter').textContent='✉ 港の便り　'+stories[g.story][0]+'　›'
  const id=g.special
  const request=g.wish===null?'':' ・ '+dishes[g.wish][0]+' '+(g.plates[g.wish]>=4?'達成！':g.plates[g.wish]+'/4食')
  const kitchenLabel=id===null?'商品開発　厨房ノート ›':dishes[id][0]+' '+dishes[id][1]+' × '+g.plates[id]+request+' ›'
@@ -654,7 +1000,7 @@ function render(){
  (noticeUntil>world&&notice)||'数量を選び、商品をタップで即仕入れ。'+(g.refill?'朝の自動補充 ON':'自動補充は設定から。')
  sync('summary',g.previous?btn('前日の日報　'+yen(balance(g.previous))+(g.previous.day%30?'':' ・ 月次決算'),'report(game.previous)'):'')
 }
-if(!game.ideas){resetMarket();save()}
+if(!game.ideas||(!has(2)&&game.ideas.includes(0)&&!game.recipes[0])){resetMarket();save()}
 speed=game.speed||1
 let last=performance.now(),world=0
 function frame(now){
