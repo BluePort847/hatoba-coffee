@@ -37,17 +37,32 @@ dialog::backdrop{background:#16303280}
 .item button{font-size:14px}
 #tip{color:#795c48;font-size:13px}
 @media(max-width:370px){article{padding:10px}button{padding:8px}#stock button,nav button{font-size:12px}}
+#pop{display:flex;align-items:center;gap:10px;width:100%;background:#f5ebd8;font-size:13px;min-height:40px;padding:8px 12px;margin:7px 0}
+.track{display:block;flex:1;height:10px;border-radius:10px;background:#e3d6bd;overflow:hidden}
+.track i{display:block;height:100%;background:linear-gradient(90deg,#eda44d,#db6442);border-radius:10px}
+#order{background:#dff0e6;color:#154f43;padding:7px 14px;font-size:14px;font-weight:bold}
+#batch{font-size:13px;margin-top:10px}
+#batch button{padding:6px;flex:1;background:#f6ecd9}
+#batch button[aria-pressed=true]{color:white;background:#216354}
+#stock small{color:#246558}
+#stock{margin:6px 0}
+#stock b{font-size:17px}
+#stock button:disabled{opacity:.72}
+#summary{margin:10px 0;font-size:14px}
+#summary button{width:100%;font-size:14px}
+#tip{min-height:38px}
 </style>
 <main>
 <header><h1>波止場珈琲</h1><b id="day"></b><button onclick="settings()">設定</button></header>
 <div id="view"><canvas width="1200" height="900" aria-label="港を見下ろす猫の喫茶店とお客さん"></canvas>
 <b id="clock"></b><b id="money"></b><b id="gain" hidden></b></div>
-<div id="news"></div>
+<div id="news"></div><div id="order" hidden></div>
 <article>
 <div class="row" id="stats"></div><progress max="60" value="0"></progress>
-<div class="row" id="control"></div>
+<button id="pop" onclick="ranking()"></button><div class="row" id="control"></div>
+<div id="batch" class="row"><b>仕入れ数</b></div>
 <div id="stock"></div>
-<nav id="actions"></nav><div id="tip"></div>
+<nav id="actions"></nav><div id="tip" role="status"></div><div id="summary"></div>
 </article>
 </main>
 <dialog id="sheet"></dialog>
@@ -190,7 +205,7 @@ function scene(t){
   cat(x,y,v.kind,a*10,.94)
   if(v.buy&&a>2)mug(x+14,y-12)
  }
- if(game.phase==='ready'){cat(113+Math.sin(t*.8)*18,361+Math.sin(t*.8)*9,4,t*4,1.15);cat(482,320,3,t,.96)}
+ if(game.tick<4){cat(113+Math.sin(t*.8)*18,361+Math.sin(t*.8)*9,4,t*4,1.15);cat(482,320,3,t,.96)}
  if(game.weather===1)for(let i=0;i<50;i++){
   let x=(i*127+600-t*60%600)%600,y=(i*79+t*290)%450
   line(x,y,x-4,y+11,'#fffa')
@@ -200,12 +215,12 @@ function scene(t){
 const key='hatoba-island-2', price=[450,570,350], menu=['珈琲','ラテ','パン']
 let walkers=[],speed=1,elapsed=0,notice='',gainTimer,saveError=false
 function morning(){
- return {tick:0,phase:'ready',weather:Math.floor(Math.random()*3),event:Math.floor(Math.random()*3),
+ return {tick:0,phase:'open',booking:null,autoCost:0,weather:Math.floor(Math.random()*3),event:Math.floor(Math.random()*3),
   seen:0,sold:[0,0,0],miss:[0,0,0],sales:0,ad:0,spent:0,waste:0,bought:0,branch:0}
 }
 function fresh(hard=false){
  return {...morning(),weather:0,event:0,hard,cash:20000,day:1,month:0,
- stock:[[],[],[]],staff:null}
+ ...defaults(),stock:[[],[],[]],staff:null}
 }
 let game
 try{game=JSON.parse(localStorage.getItem(key))}catch{}
@@ -218,6 +233,13 @@ function add(i,n){
 }
 function seed(){[15,10,5].forEach((n,i)=>add(i,n))}
 if(!game){game=fresh();seed()}
+function defaults(){
+ return {skip:false,firstLunch:false,lot:5,pop:25,branchPop:25,refill:false,previous:null,hold:false}
+}
+// Keep the original clock, staff and inventory when loading a 2.0 game.
+game={...defaults(),booking:null,autoCost:0,...game}
+if(game.phase==='ready')game.phase='open'
+let night=0,noticeUntil=0
 function save(){
  try{localStorage.setItem(key,JSON.stringify(game))}catch{saveError=true}
 }
@@ -227,28 +249,70 @@ function show(title,html){
  if(!modal.open)modal.showModal()
 }
 function settings(){
- show('お店の設定','<p>今の遊び方　'+(game.hard?'素材から作る':'かんたん')+'</p><p>珈琲 ¥450 ・ ラテ ¥570 ・ パン ¥350。毎日閉店時に固定費 ¥3,000。所持金がマイナスになると閉店です。</p><p>2日目に販促、3日目に香り、5日目から資金 ¥40,000 で2号店とスタッフ管理を解放。30日ごとに決算します。</p><p>営業中もこの画面を開くと時間が止まります。進行はこのブラウザに自動保存。</p><b>最初から遊ぶ</b><small>どちらも初期在庫つき。今の記録は確認後に消えます。</small>'+btn('かんたん ｜ 完成品を仕入れる','restart(false)','wide')+btn('本格 ｜ 豆と牛乳でラテを作る','restart(true)','wide'))
+ show('お店の設定　v2.1',
+ (game.firstLunch?btn('中間報告で停止　'+(game.skip?'OFF':'ON'),'toggleOption(0)','wide'):'<p>最初のお昼に自動で止まり、その後の停止を選べます。</p>')+
+ btn('おまかせ補充　'+(game.refill?'ON':'OFF'),'toggleOption(1)','wide')+
+ '<small>朝に珈琲15・ラテ12・パン8まで補充。本格は豆27・牛乳12・パン8。固定費を残し、予約分は別途ご自身で。</small>'+
+ '<p>今の遊び方　'+(game.hard?'素材から作る':'かんたん')+'</p><p>珈琲 ¥450 ・ ラテ ¥570 ・ パン ¥350。毎日閉店時に固定費 ¥3,000。所持金がマイナスになると閉店です。</p><p>2日目に販促、3日目に香り、5日目から資金 ¥40,000 で2号店とスタッフ管理を解放。30日ごとに決算します。</p><p>営業中もこの画面を開くと時間が止まります。進行はこのブラウザに自動保存。</p><b>最初から遊ぶ</b><small>どちらも初期在庫つき。今の記録は確認後に消えます。</small>'+btn('かんたん ｜ 完成品を仕入れる','restart(false)','wide')+btn('本格 ｜ 豆と牛乳でラテを作る','restart(true)','wide'))
+}
+function toggleOption(i){
+ const key=i?'refill':'skip'
+ game[key]=!game[key];save();render();settings()
 }
 function restart(hard){
  if(!confirm('現在の記録を消して1日目から始めますか？'))return
  game=fresh(hard);seed();speed=1;nextView()
 }
 function nextView(){
- scene(world)
- walkers=[];elapsed=0;notice='';$('gain').hidden=true;modal.close();save();render()
+ night=0;walkers=[];elapsed=0;notice='';$('gain').hidden=true;modal.close();save();render()
 }
-function shop(){
- const g=game
- show('仕入れ　'+yen(g.cash),'<p>'+(g.hard?'珈琲は豆1、ラテは豆1＋牛乳1を使います。':'注文ごとに完成品を1つ使います。')+' 古い在庫から使い、期限日の閉店時に廃棄します。</p>'+
- names().map((name,i)=>{
-  const a=g.stock[i],cost=5*costs()[i]
-  return '<div class="row item"><div><b>'+name+' × '+a.length+'</b><small>保存 '+life()[i]+'日 ・ 本日期限 '+a.filter(d=>d===g.day).length+'</small></div>'+btn('＋5　'+yen(cost),'buy('+i+')','',g.cash<cost)+'</div>'
- }).join('')+'<small>追加仕入れは即時に入荷します。固定費 ¥3,000 を残しておきましょう。</small>')
+function choose(n){
+ game.lot=n;save();render()
 }
-function buy(i){
- const amount=5*costs()[i]
- if(game.cash<amount)return
- add(i,5);game.cash-=amount;game.bought+=amount;notice='';save();render();shop()
+function buy(i,n=game.lot,auto=false){
+ const amount=n*costs()[i]
+ if(game.phase==='done'||n<=0||game.cash<amount)return
+ add(i,n);game.cash-=amount;game.bought+=amount
+ if(auto){game.autoCost+=amount;return}
+ noticeUntil=world+2500;notice=names()[i]+' ＋'+n+'　−'+yen(amount)+' ・ 保存'+life()[i]+'日'
+ save();render()
+}
+function morningDelivery(){
+ if(!game.refill)return
+ const targets=[game.hard?27:15,12,8]
+ targets.forEach((n,i)=>buy(i,Math.min(n-game.stock[i].length,Math.floor((game.cash-3000)/costs()[i])),true))
+}
+const clamp=n=>Math.min(100,Math.max(0,n))
+const probability=pop=>10+Math.floor(pop*.7)
+const gauge=n=>'<span class="track"><i style="width:'+n+'%"></i></span>'
+function stores(){
+ const list=[['波止場珈琲',game.pop],['灯台茶房',70],['かもめ屋',45],['浜辺の屋台',20]]
+ if(game.staff)list.push(['駅前店',game.branchPop])
+ return list.sort((a,b)=>b[1]-a[1])
+}
+function ranking(){
+ show('港町の人気くらべ',stores().map(([name,n],i)=>'<div class="row item">'+(i+1)+'位 '+name+gauge(n)+'<b>'+n+'</b></div>').join('')+
+ '<p>本店は5点売ると人気＋1、品切れ1点で−1（団体の不足は最大−2）。予約を完売するとさらに＋3。翌朝の団体予約率は '+probability(game.pop)+'%。</p><small>近隣3店は目標となる固定スコアです。駅前店は閉店時の収支と研修で変動します。</small>')
+}
+function book(){
+ if(Math.random()*100<probability(game.pop)){
+  game.booking={item:Math.floor(Math.random()*3),size:6+Math.floor(Math.random()*7),filled:null}
+ }
+}
+function fulfill(i,count){
+ const g=game,parts=g.hard&&i===1?[0,1]:[i]
+ const sold=Math.min(count,...parts.map(j=>g.stock[j].length))
+ parts.forEach(j=>g.stock[j].splice(0,sold))
+ const total=g.sold.reduce((a,b)=>a+b)
+ g.pop=clamp(g.pop+Math.floor((total%5+sold)/5)-Math.min(2,count-sold))
+ g.sold[i]+=sold;g.miss[i]+=count-sold;g.sales+=price[i]*sold;g.cash+=price[i]*sold
+ return sold
+}
+function bookingLabel(g){
+ const b=g.booking
+ if(!b)return ''
+ return b.filled===null?'14時の団体予約　'+menu[b.item]+' × '+b.size+'（在庫から提供）':
+ '団体予約　'+menu[b.item]+' '+b.filled+' / '+b.size+'点提供'+(b.filled===b.size?'　完売！':'　残りは品切れ')
 }
 function promo(){
  show('今日のひと工夫','<p>1日1回、今から閉店まで有効。早いほど多くの人に届きます。</p>'+
@@ -298,26 +362,29 @@ function settle(){
   const base=s.wage===8000?5500+Math.random()*9000:10800+Math.random()*2600
   g.branch=Math.round(base)+bonus+s.level*550-s.wage
   g.cash+=g.branch
+  g.branchPop=clamp(g.branchPop+(g.branch>0?s.level:-2))
  }
  g.stock=g.stock.map(a=>a.filter(d=>{if(d<=g.day){g.waste++;return false}return true}))
  g.cash-=3000;g.phase='done';g.month+=balance()
- walkers=[];render();report()
+ walkers=[];night=0;g.hold=false
+ if(g.cash<0)report()
 }
-function balance(){return game.sales-game.spent-game.bought-3000+game.branch}
-function report(){
- const g=game
+function balance(g=game){return g.sales-g.spent-g.bought-3000+g.branch}
+function report(g=game){
  show(g.day%30?'閉店　'+g.day+'日目':'月次決算　'+g.day/30+'か月目',
- '<p>通行 '+g.seen+'人 ・ 販売 '+g.sold.reduce((a,b)=>a+b)+'点 ・ 廃棄 '+g.waste+'点</p>'+
+ bookingLabel(g)+'<p>通行 '+g.seen+'人 ・ 販売 '+g.sold.reduce((a,b)=>a+b)+'点 ・ 廃棄 '+g.waste+'点</p>'+
  menu.map((m,i)=>'<div class="item row">'+m+' '+g.sold[i]+'点 <small>品切れで逃した注文 '+g.miss[i]+'件</small>'+yen(g.sold[i]*price[i])+'</div>').join('')+
- '<p>仕入れ '+yen(g.bought)+' ／ 販促・投資 '+yen(g.spent)+'<br>固定費 ¥3,000'+(g.staff?' ／ 2号店の収支 '+yen(g.branch):'')+'</p><h2>今日の現金増減　'+yen(balance())+'</h2>'+
+ '<p>仕入れ '+yen(g.bought)+'（自動 '+yen(g.autoCost)+'） ／ 販促・投資 '+yen(g.spent)+'<br>固定費 ¥3,000'+(g.staff?' ／ 2号店の収支 '+yen(g.branch):'')+'</p><h2>今日の現金増減　'+yen(balance(g))+'</h2>'+
  (! (g.day%30)?'<h2>月間の現金増減　'+yen(g.month)+'</h2>':'')+
- '<p>'+(g.miss.some(Boolean)?menu[g.miss.indexOf(Math.max(...g.miss))]+'の注文を逃しました。明日は在庫に注目。':g.waste?'期限切れが出ました。少しずつ仕入れてみましょう。':'品切れも廃棄もゼロ！')+'</p>'+tomorrowButton())
+ '<p>'+(g.miss.some(Boolean)?menu[g.miss.indexOf(Math.max(...g.miss))]+'の注文を逃しました。明日は在庫に注目。':g.waste?'期限切れが出ました。少しずつ仕入れてみましょう。':'品切れも廃棄もゼロ！')+'</p>'+(g===game?tomorrowButton():''))
 }
-function tomorrowButton(){return game.cash<0?btn('資金不足 ・ 再挑戦へ','settings()','wide hot'):btn('翌朝へ →','tomorrow()','wide primary')}
+function tomorrowButton(){return game.cash<0?btn('再挑戦へ','settings()','hot'):btn('翌朝へ →','tomorrow()','primary')}
 function tomorrow(){
  if(game.phase!=='done'||game.cash<0)return
+ const {day,month,seen,sold,miss,waste,bought,autoCost,spent,sales,branch,staff,booking}=game
+ game.previous={day,month,seen,sold,miss,waste,bought,autoCost,spent,sales,branch,staff:!!staff,booking}
  if(game.day%30===0)game.month=0
- Object.assign(game,morning());game.day++;nextView()
+ Object.assign(game,morning());game.day++;book();morningDelivery();nextView()
 }
 function tick(){
  const g=game
@@ -327,23 +394,33 @@ function tick(){
  const i=r<bread?2:r<bread+(1-bread)*(g.weather===2?.72:.4)?1:0
  const boost=g.ad===1?(g.event===1?.08:.05):g.ad===2&&i!==2?(g.weather===1?.14:.06):0
  const wants=Math.random()<1-Math.pow(1-.19-boost-(g.event===2&&g.tick>36?.12:0),n)
- const parts=g.hard&&i===1?[0,1]:[i],ok=wants&&parts.every(j=>g.stock[j].length)
+ const ok=wants&&fulfill(i,1)>0
  walkers=walkers.filter(v=>world-v.time<4000/v.speed)
  walkers.push({time:world,speed,buy:ok,kind:1+Math.floor(Math.random()*4)})
  if(ok){
-  parts.forEach(j=>g.stock[j].shift());g.sold[i]++;g.sales+=price[i];g.cash+=price[i]
   $('gain').textContent=menu[i]+' ＋'+yen(price[i]);$('gain').hidden=false
   clearTimeout(gainTimer);gainTimer=setTimeout(()=>$('gain').hidden=true,900)
- }else if(wants){g.miss[i]++;notice=menu[i]+'が品切れ。下の在庫をタップして補充できます。'}
+ }else if(wants){noticeUntil=world+3000;notice=menu[i]+'が品切れ。下の在庫をタップして補充できます。'}
  g.tick++
+ if(g.tick===36&&g.booking&&g.booking.filled===null){
+  const b=g.booking
+  b.filled=fulfill(b.item,b.size)
+  if(b.filled===b.size)g.pop=clamp(g.pop+3)
+ }
  if(g.tick===60)settle()
- else if(g.tick===24||g.tick===42){
-  g.phase='paused'
-  show(g.tick===24?'お昼の中間報告':'夕方の中間報告','<p>売上 '+yen(g.sales)+' ・ 通行 '+g.seen+'人</p><p>'+menu.map((m,i)=>m+' '+g.sold[i]+'点').join(' ／ ')+'</p><p>'+(g.tick===24?'お昼はパンが人気です。':'夕方は飲み物が中心です。')+'</p>'+btn('仕入れを確認','shop()','wide')+btn('営業を続ける','resume()','wide primary'))
+ else if((g.tick===24&&(!g.firstLunch||!g.skip))||(g.tick===42&&g.firstLunch&&!g.skip)){
+  g.phase='paused';g.firstLunch=true;g.checkpoint=true
+  checkpoint()
  }
  save();render()
 }
-function resume(){modal.close();game.phase='open';save();render()}
+function checkpoint(){
+ const g=game
+ show(g.tick===24?'お昼の中間報告':'夕方の中間報告','<p>売上 '+yen(g.sales)+' ・ 通行 '+g.seen+'人</p><p>'+menu.map((m,i)=>m+' '+g.sold[i]+'点').join(' ／ ')+'</p><p>'+bookingLabel(g)+'</p><p>「今後は止めない」で昼と夕方の停止を省略。設定で戻せます。</p>'+btn('今後は止めない','skipReports()','wide primary')+btn('今回だけ再開','resume()','wide'))
+}
+function skipReports(){game.skip=true;resume()}
+function holdNight(){game.hold=!game.hold;save();render()}
+function resume(){game.checkpoint=false;modal.close();game.phase='open';save();render()}
 function pause(){game.phase='paused';save();render()}
 function faster(){speed=speed===4?1:speed*2;game.speed=speed;save();render()}
 function render(){
@@ -354,30 +431,56 @@ function render(){
  $('news').textContent=['港町の平日。お昼はパンを買う人が増えます。','港で朝市！ 午前中は通りがにぎわいます。','夕方に観光船が到着。帰り道にひと休み。'][g.event]
  $('stats').innerHTML='<b>売上 '+yen(g.sales)+'</b><small>通行 '+g.seen+'人　販売 '+g.sold.reduce((a,b)=>a+b)+'点</small>'
  document.querySelector('progress').value=g.tick
- $('control').innerHTML=done?btn('日報を見る','report()')+tomorrowButton():
- (g.phase==='open'?btn('Ⅱ　一時停止','pause()','primary'):btn(g.phase==='ready'?'お店を開ける':'▶　営業を再開','resume()','primary'))+btn('早送り ×'+speed,'faster()')
- $('stock').innerHTML=names().map((name,i)=>btn(['☕','🥛','🥐'][i]+' '+name+' <b>'+g.stock[i].length+'</b><small>'+(done?'残り':'＋ 仕入れ')+'</small>','shop()','',done)).join('')
- $('actions').innerHTML=done?'':btn(g.day<2?'🔒 2日目に販促':g.ad?['','ポスター掲示中','香り演出中'][g.ad]:'店頭の販促','promo()','',g.day<2||!!g.ad)+btn(g.staff?'駅前店の人事':g.day<5?'🔒 5日目に2号店':'2号店 ¥40,000','team()','',!g.staff&&(g.day<5||g.cash<40000))
- $('tip').textContent=saveError?'保存できません。ブラウザの設定をご確認ください。':done?'営業終了。日報で今日の振り返りを。':notice||(g.phase==='ready'?'在庫をタップして仕入れ。まずは今の在庫でも開店できます。':'営業中も追加で仕入れできます。')+' 固定費は1日 ¥3,000。'
+ const order=$('order')
+ order.hidden=!g.booking;order.textContent=bookingLabel(g)
+ $('pop').innerHTML='♥ 人気 '+g.pop+gauge(g.pop)+(stores().findIndex(([name])=>name==='波止場珈琲')+1)+'位　比較 ›'
+ const sync=(id,html)=>{if($(id).innerHTML!==html)$(id).innerHTML=html}
+ const hold=btn(g.hold?'自動再開':'一時停止','holdNight()')
+ sync('control',done?btn('日報','report()')+(g.cash>=0?hold:'')+tomorrowButton():
+ (g.phase==='open'?btn('Ⅱ　一時停止','pause()','primary'):btn('▶　営業を再開','resume()','primary'))+btn('早送り ×'+speed,'faster()'))
+ $('batch').style.display=done?'none':'flex'
+ for(const n of [1,5,10,20]){
+  let b=$('lot'+n)
+  if(!b){
+   b=document.createElement('button');b.id='lot'+n;b.textContent=n;b.onclick=()=>choose(n);$('batch').append(b)
+  }
+  b.setAttribute('aria-pressed',n===g.lot)
+ }
+ names().forEach((name,i)=>{
+  let b=$('buy'+i)
+  if(!b){
+   b=document.createElement('button');b.id='buy'+i;b.onclick=()=>buy(i);$('stock').append(b)
+  }
+  const cost=costs()[i]*g.lot,a=g.stock[i],due=a.filter(d=>d===g.day).length
+  b.disabled=done||cost>g.cash
+  sync(b.id,name+' <b>'+a.length+'</b><small>'+(done?'残り':(cost>g.cash?'不足 ':'＋'+g.lot+' ')+yen(cost))+'</small><small>'+(due?'本日期限 '+due:'保存 '+life()[i]+'日')+'</small>')
+ })
+ sync('actions',done?'':btn(g.day<2?'🔒 2日目に販促':g.ad?['','ポスター掲示中','香り演出中'][g.ad]:'店頭の販促','promo()','',g.day<2||!!g.ad)+btn(g.staff?'駅前店の人事':g.day<5?'🔒 5日目に2号店':'2号店 ¥40,000','team()','',!g.staff&&(g.day<5||g.cash<40000)))
+ $('tip').textContent=saveError?'保存できません。ブラウザの設定をご確認ください。':done?
+ '本日 '+yen(balance())+(g.day%30?'':' ／ 月間 '+yen(g.month))+(g.cash<0?'　資金不足':g.hold?'　停止中':'　まもなく翌朝へ'):
+ (noticeUntil>world&&notice)||'数量を選び、商品をタップで即仕入れ。'+(g.refill?'朝の自動補充 ON':'自動補充は設定から。')
+ sync('summary',g.previous?btn('前日の日報　'+yen(balance(g.previous))+(g.previous.day%30?'':' ・ 月次決算'),'report(game.previous)'):'')
 }
 speed=game.speed||1
-if(game.phase==='open')game.phase='paused'
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&game.phase==='open')pause()})
 let last=performance.now(),world=0
 function frame(now){
  const dt=Math.min(100,now-last)
  if(dt>=32){
   last=now
-  if(!modal.open&&game.phase!=='paused'){
+  if(!document.hidden&&!modal.open&&game.phase!=='paused'){
    world+=dt
    if(game.phase==='open'){
     elapsed+=dt*speed
     if(elapsed>=1000){elapsed-=1000;tick()}
+   }
+   if(game.phase==='done'&&game.cash>=0&&!game.hold){
+    night+=dt
+    if(night>=6000)tomorrow()
    }
    scene(world/1000)
   }
  }
  requestAnimationFrame(frame)
 }
-render();scene(0);requestAnimationFrame(frame)
+render();scene(0);if(game.checkpoint)checkpoint();requestAnimationFrame(frame)
 </script></html>
