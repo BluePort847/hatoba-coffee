@@ -95,6 +95,18 @@ main.home>:not(#view):not(#title):not(#front),main.home #view>:not(canvas),main:
 #front nav{margin:12px 0 20px;gap:12px}
 #storage{color:#52756c}
 #sheet .remove{color:#99412d;background:transparent;box-shadow:none}
+.village{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;padding:8px;margin:10px 0;border-radius:18px;background:linear-gradient(90deg,#80c6c7 4px,#ebcd99 4px)}
+.village button,.village span{display:grid;place-items:center;align-content:center;border-radius:12px;background:#d7eab5;padding:3px;min-width:0;min-height:86px;font-size:12px;color:#214e49}
+.village span{font-size:23px;background:#c2e3aa}
+.village svg{width:100%;max-height:68px;display:block}
+.village .plot{border:2px dashed #68986a;font-size:24px}
+.village .loss{background:#ffdec6;color:#952f1a}
+.village small{font-size:11px;overflow-wrap:anywhere;max-width:100%}
+@media(prefers-reduced-motion:no-preference){
+ .guest{animation:hop 1.6s ease-in-out infinite}
+ @keyframes hop{50%{translate:0 -3px}}
+}
+#growth button:last-child{background:#ffd78f;color:#69401d}
 </style>
 <main class="home">
 <div id="title"><small>HATOBA COFFEE</small><h1>波止場珈琲</h1></div>
@@ -104,7 +116,7 @@ main.home>:not(#view):not(#title):not(#front),main.home #view>:not(canvas),main:
 <div id="front">
  <div id="start"></div>
  <nav><button onclick="guide()">遊び方</button><button onclick="manager()">記録管理</button></nav>
- <small id="storage"></small><small>v3.1</small>
+ <small id="storage"></small><small>v4.0</small>
 </div>
 <div id="news"></div><button id="order" onclick="ordersPanel()" hidden></button>
 <div id="growth"></div><button id="letter" hidden onclick="letter()"></button>
@@ -451,6 +463,13 @@ function checked(data){
  check(Array.isArray(g.week.awards)&&num(g.week.cups)&&num(g.week.clean))
  check(Array.isArray(g.line)&&g.line.every(x=>num(x.item,2)&&num(x.kind,4)))
  check(!g.staff||(num(g.staff.id,2)&&num(g.staff.level,5)&&num(g.staff.wage)))
+ initChain(g)
+ check(Array.isArray(g.outlets)&&g.outlets.length<=998&&(g.staff||!g.outlets.length))
+ for(const s of g.staff?[g.staff,...g.outlets]:[]){
+  check(num(s.site,5)&&Number.isInteger(s.region)&&s.region>=-1&&s.region<47)
+  check(num(s.id,2)&&num(s.level,5)&&num(s.pop,100)&&[8000,10000].includes(s.wage))
+  check(typeof s.auto==='boolean'&&num(s.task,1)&&(s.last===null||Number.isSafeInteger(s.last)))
+ }
  for(const d of [g,g.previous].filter(Boolean)){
   check(list(d.sold,1e9,3)&&list(d.miss,1e9,3))
   if(d.booking)check(num(d.booking.item,2)&&num(d.booking.size,12))
@@ -500,6 +519,7 @@ function play(i,hard=null){
  if(!data)return manager()
  if((hard!==null&&before!==null)||before!==raw(i))return manager()
  expected=before;active=i;game=data
+ initChain(game)
  if(hard!==null)seed()
  if(!game.ideas||(!has(2)&&game.ideas.includes(0)&&!game.recipes[0]))resetMarket()
  speed=game.speed||1
@@ -517,7 +537,7 @@ function newStore(){
  btn('本格でスタート<small>豆と牛乳を組み合わせる</small>','play('+i+',true)','wide'))
 }
 function guide(){
- show('遊び方','<b>① まずは珈琲屋台</b><p>お客さんは自動で来店。数量を選び、商品ボタンを押すとすぐ入荷します。閉店時の固定費 ¥3,000 を残しましょう。</p><b>② 休憩も自由に</b><p>一時停止・早送りができます。初日の昼は中間報告。設定で翌朝の自動補充も選べます。</p><b>③ お店を育てよう</b><p>2日目にラテ、3日目に商品開発を解放。設備をそろえて秘密のレシピを探しましょう。</p><b>④ 記録を守ろう</b><p>このブラウザに自動保存します。端末の変更前には「記録管理」で書き出し、新しい端末で読み込んでください。</p>')
+ show('遊び方','<b>① まずは珈琲屋台</b><p>お客さんは自動で来店。数量を選び、商品ボタンを押すとすぐ入荷します。閉店時の固定費 ¥3,000 を残しましょう。</p><b>② 休憩も自由に</b><p>一時停止・早送りができます。初日の昼は中間報告。設定で翌朝の自動補充も選べます。</p><b>③ お店を育てよう</b><p>2日目にラテ、3日目に商品開発を解放。設備をそろえて秘密のレシピを探しましょう。</p><b>④ 街を育てよう</b><p>5日目から「街の地図」で駅前店を開業。3号店からは立地を選択できます。地図でお店をタップして研修や店長交代を試しましょう。6・7日目は休日で、その後も7日周期です。</p><b>⑤ 記録を守ろう</b><p>このブラウザに自動保存します。端末の変更前には「記録管理」で書き出し、新しい端末で読み込んでください。</p>')
 }
 function returnHome(){
  if(!save()&&!confirm('自動保存できません。戻ると未保存分が失われます。先に書き出すにはキャンセルしてください。'))return
@@ -982,47 +1002,176 @@ function advertise(id){
  game.ad=id;game.spent+=fee;game.cash-=fee;modal.close();save();render()
 }
 const staffNames=['ミケ','ソラ','モモ'], traits=['接客好き','手際抜群','勉強家']
-function team(){
- const s=game.staff
- if(!s){
-  show('駅前に2号店を開く','<p>開業費 ¥40,000。2号店は閉店時にまとめて精算。材料・家賃を引いた後で、日給を支払います。1号店と財布は共通です。</p>'+btn('開店して人事をおまかせ','hire(-1)','wide primary',game.cash<40000)+
-  staffNames.map((n,i)=>btn(n+'を採用 ・ '+traits[i],'hire('+i+')','wide',game.cash<40000)).join(''))
-  return
+// The original station manager stays in staff so v3.1 saves keep their identity.
+const sites=[
+ ['商店街',40000,11000,1800,'安定した客足。朝市で好調','#e37d46'],
+ ['駅前',80000,14200,3500,'平日の通勤客に人気','#347d86'],
+ ['住宅街',120000,14500,2800,'人気が上がるほど常連が増える','#789644'],
+ ['観光地',200000,18500,4800,'休日と客船に強く、雨に弱い','#db6962'],
+ ['オフィス街',300000,22900,6300,'平日が稼ぎ時。休日は閑散','#546997'],
+ ['商業施設',500000,28500,9800,'高い家賃。雨や休日も集客','#ab6592']
+]
+const regions='北海道 青森 岩手 宮城 秋田 山形 福島 茨城 栃木 群馬 埼玉 千葉 東京 神奈川 新潟 富山 石川 福井 山梨 長野 岐阜 静岡 愛知 三重 滋賀 京都 大阪 兵庫 奈良 和歌山 鳥取 島根 岡山 広島 山口 徳島 香川 愛媛 高知 福岡 佐賀 長崎 熊本 大分 宮崎 鹿児島 沖縄'.split(' ')
+const milestones=[[2,'駅前店と人材育成'],[3,'立地を選んで出店'],[5,'エリア責任者に一括委任'],[10,'本社で自動出店'],[30,'全国への出店'],[100,'フランチャイズ募集'],[300,'全国ブランド・直営収益＋10%'],[1000,'全国チェーン達成']]
+const size=()=>game.staff?2+game.outlets.length:1
+const branches=()=>game.staff?[game.staff,...game.outlets]:[]
+const unit=i=>i===1?game.staff:game.outlets[i-2]
+const place=s=>(s.region>=0?regions[s.region]+'・':'')+sites[s.site][0]+'店'
+const areaName=n=>n<30?'港町':regions[(n-30)%47]
+const profit=n=>n==null?'開店準備':(n>0?'＋':'')+yen(n)
+const reserve=()=>10000+size()*2000
+const holidayToday=()=>game.day%7===0||game.day%7===6
+function initChain(g){
+ g.outlets??=[]
+ if(g.staff&&g.staff.site===undefined)Object.assign(g.staff,{site:1,region:-1,pop:g.branchPop,last:g.phase==='done'?g.branch:g.previous?.staff?g.previous.branch:null})
+}
+const landmarks=[
+ '<path d="M5 15h17v36H5z" fill="#ffedbd"/><path d="M3 22h21" stroke="#da6240" stroke-width="7"/><path d="M7 22h15" stroke="white" stroke-dasharray="3 4" stroke-width="6"/><path d="M9 31h10v14H9z" fill="#8bc3c6"/>',
+ '<path d="M13 25v30" stroke="#635048" stroke-width="4"/><circle cx="13" cy="20" r="11" fill="#fff7d7" stroke="#346166" stroke-width="3"/><path d="M13 13v7l5 3" fill="none" stroke="#346166" stroke-width="2"/>',
+ '<path fill="#85644e" d="M12 34h4v21h-4z"/><circle fill="#418960" cx="14" cy="32" r="11"/><circle fill="#81bb61" cx="10" cy="26" r="7"/>',
+ '<path d="M6 55L10 14h9l4 41" fill="#fff8dc"/><path d="M8 29h13M7 43h15" stroke="#d95443" stroke-width="7"/><path fill="#364e55" d="M5 17L14 6l10 11z"/>',
+ '<path fill="#8499a9" d="M3 10h23v44H3z"/><path stroke="#fff2bd" stroke-width="5" stroke-dasharray="5 4" d="M10 15v35m9-35v35"/>',
+ '<circle cx="15" cy="20" r="13" fill="#df8baf"/><path fill="none" stroke="white" stroke-width="3" d="M9 25V15l6 6 6-6v10"/>'
+]
+function house(i,s){
+ const color=i?sites[s.site][5]:'#245c54'
+ const people=Math.min(4,1+Math.floor((i?s.pop:game.pop)/30))
+ return '<svg viewBox="0 0 100 69" aria-hidden="true"><ellipse cx="49" cy="59" rx="43" ry="6" fill="#649f79" opacity=".48"/>'+landmarks[i?s.site:3]+'<rect x="25" y="17" width="57" height="40" rx="3" fill="#fff1c8"/><path fill="#66483e" d="M32 35h14v22H32zM51 35h25v16H51z"/><path fill="#9cdbdd" d="M34 37h10v12H34zM53 37h21v11H53z"/><path fill="'+color+'" d="M20 26l9-16h49l9 16v5H20z"/><path stroke="#ffedc6" stroke-width="7" stroke-dasharray="7 6" d="M26 27h59"/><rect x="40" y="3" width="27" height="17" rx="5" fill="#fffcde"/><text x="54" y="16" text-anchor="middle" font-size="13" fill="#75432c">'+(i+1)+'</text>'+
+ Array.from({length:people},(_,j)=>'<g class="guest" style="animation-delay:-'+j*.37+'s" transform="translate('+(49+j*12)+' '+(55+j%2*4)+')"><path fill="'+['#fca54e','#ed8271','#fff6db','#937764'][j]+'" d="M-5 8V-6L-2-3H2L5-6V8Z"/><path stroke="#553e2f" stroke-width="2" d="M-2 0v2M2 0v2"/></g>').join('')+'</svg>'
+}
+function team(page=Math.floor((size()-1)/9),msg=''){
+ const n=size(),next=milestones.find(([k])=>k>n)
+ const list=branches(),red=list.filter(s=>s.last<0).length
+ const total=list.reduce((a,s)=>a+(s.last||0),0)
+ let html='<div class="row"><b>'+n+' 店舗</b><b>資金 '+yen(game.cash)+'</b></div><small>'+ (next?'次は '+next[0]+'店舗 ・ '+next[1]:'🏆 全国チェーン達成！')+'</small>'
+ if(msg)html+='<p class="trial">'+msg+'</p>'
+ html+='<div class="village">'
+ for(let i=page*9;i<page*9+9;i++){
+  if(i<n){
+   const s=i?unit(i):null
+   html+=btn(house(i,s)+(i?place(s):'港町本店')+'<small>'+(i?profit(s.last):'売上 '+yen(game.sales))+'</small>',i?'person('+i+')':'modal.close()',s?.last<0?'loss':'')
+  }else if(i===n&&n<1000&&game.day>=5&&game.phase!=='done')html+=btn('＋<small>出店する</small>','expand()','plot')
+  else html+='<span>🌳</span>'
  }
- show('駅前店長　'+staffNames[s.id]+' Lv.'+s.level,'<p>'+traits[s.id]+' ・ 日給 '+yen(s.wage)+'</p>'+btn(s.auto?'おまかせ中 → 自分で指示する':'人事をおまかせに戻す','manage(0)','wide')+
- (s.auto?'<p>日給 ¥8,000。店長が得意な仕事を選び、余裕資金がある日に研修を受けます。</p>':
- '<p>ミケは接客、ソラは回転重視が得意。モモの研修費は半額。高い日給は売上の下振れを抑えます。</p>'+
- btn('方針　'+(s.task?'回転重視':'丁寧な接客')+' ⇄','manage(1)','wide')+
- btn('日給　'+yen(s.wage)+' ⇄','manage(2)','wide')+
- btn('研修＋1　'+yen(trainingCost()),'manage(3)','wide',s.level>=5||game.cash<trainingCost())))
+ html+='</div>'
+ if(n>9)html+='<nav>'+btn('‹ 前へ','team('+(page-1)+')','',!page)+'<small>第 '+(page+1)+' 街区 / '+Math.ceil(n/9)+'</small>'+btn('次へ ›','team('+(page+1)+')','',page*9+9>=n)+'</nav>'
+ html+='<small>お店をタップして管理。本店は今日の売上、支店は直近の営業損益です。研修費は本店の投資に計上。</small>'
+ if(n>1)html+='<div class="row"><b>支店合計 '+profit(total)+'</b>'+btn('赤字 '+red+'店 ›','losses()','',!red)+'</div>'
+ if(n<1000)html+=btn(game.day<5?'5日目に駅前店を解放':n===1?'2号店を開く ・ ¥40,000':'＋ '+(n+1)+'号店の立地を選ぶ','expand()','primary wide',game.day<5||game.phase==='done')
+ if(n>=5)html+=btn('経営本部 ・ '+(game.build?'自動出店中':'一括管理'),'office()','wide')
+ show('波止場珈琲　街の地図',html+btn('出店ロードマップ','roadmap()','wide'))
 }
-function hire(i){
- if(game.staff||game.cash<40000)return
- game.cash-=40000;game.spent+=40000
- game.staff={id:i===-1?0:i,auto:i===-1,level:1,task:0,wage:8000}
- save();render();team()
+function roadmap(){
+ show('全国へ、ひとつずつ',milestones.map(([k,t])=>'<div class="item">'+(size()>=k?'✓ ':'')+k+'店舗　'+t+'</div>').join('')+btn('地図へ','team()','primary wide'))
 }
-function trainingCost(){return game.staff.id===2?2000:4000}
-function train(){game.cash-=trainingCost();game.spent+=trainingCost();game.staff.level++}
-function manage(k){
- let s=game.staff
+function losses(){
+ show('赤字店 ・ 損失の大きい順',branches().map((s,i)=>({s,i:i+1})).filter(x=>x.s.last<0).sort((a,b)=>a.s.last-b.s.last).slice(0,20).map(({s,i})=>btn((i+1)+'号 '+place(s)+'　'+profit(s.last),'person('+i+')','wide')).join('')+'<small>上位20店舗まで表示</small>'+btn('地図へ','team()','wide'))
+}
+function costAt(j){return size()===1?40000:sites[j][1]}
+function expand(){
+ if(game.day<5||game.phase==='done'||size()>=1000)return
+ const n=size()
+ show((n+1)+'号店 ・ '+areaName(n),'<p>資金 '+yen(game.cash)+'　'+(holidayToday()?'休日':'平日')+'　'+(n===1?'初出店は駅前の特別物件です。':'立地で毎日の収益が変わります。')+'</p><small>日給と家賃は閉店時に精算。3号店からは本店の固定費 ¥3,000 を残します。</small>'+
+ sites.map(([name,,base,rent,hint],j)=>n===1&&j!==1?'':btn(name+'　'+yen(costAt(j))+'<small>'+hint+'<br>標準粗利 '+yen(base)+' ／ 家賃 '+yen(rent)+'</small>','recruit('+j+')','wide',game.cash<costAt(j)+(n===1?0:3000))).join('')+btn('地図へ','team()','wide'))
+}
+function recruit(j){
+ show(sites[j][0]+'に出店','<p>開業費 '+yen(costAt(j))+' ・ 残金 '+yen(game.cash-costAt(j))+'</p><p>店長を選ぶと開業します。初任給は日給 ¥8,000。おまかせなら方針と研修も自動です。</p>'+btn('おまかせで開業','openShop('+j+',-1)','wide primary')+staffNames.map((name,id)=>btn(name+' ・ '+traits[id],'openShop('+j+','+id+')','wide')).join('')+btn('立地に戻る','expand()','wide'))
+}
+function openShop(j,id,mode='manual'){
+ const n=size(),fee=mode==='fc'?0:costAt(j)
+ if(n>=1000||game.day<5||game.phase==='done'||(n===1&&j!==1)||game.cash<fee+(n===1?0:3000))return
+ const s={site:j,region:n<30?-1:(n-30)%47,id:id<0?j%2:id,auto:id<0,level:1,task:0,wage:8000,pop:25,last:null,fc:mode==='fc'}
+ game.cash-=fee;game.spent+=fee
+ if(n===1){game.staff=s;game.branchPop=s.pop}
+ else game.outlets.push(s)
+ if(mode==='manual'){
+  save();render();team(undefined,'🎉 '+place(s)+'が開店！ 地図のお店から店長に指示できます。')
+ }
+}
+const tuition=s=>s.id===2?2000:4000
+function person(i){
+ const s=unit(i),off=game.phase==='done'
+ const back=btn('地図へ','team('+Math.floor(i/9)+')','wide')
+ let body='<p>♥ '+s.pop+' ・ '+sites[s.site][4]+'</p>'
+ if(s.last!==null)body+='<div class="trial">直近の損益 '+profit(s.last)+(s.gross!=null?'<small>粗利 '+yen(s.gross)+' − 家賃 '+yen(s.rent)+' − 日給 '+yen(s.paid)+'</small>':'')+'</div>'
+ if(s.fc)return show(place(s)+' ・ 加盟店','加盟店の人事はオーナーに委任。毎日 ¥900 の加盟料を受け取ります。'+back)
+ body+='<p>店長 '+staffNames[s.id]+' Lv.'+s.level+' ・ '+traits[s.id]+'<br>日給 '+yen(s.wage)+' ／ '+(s.task?'回転重視':'丁寧な接客')+'</p><small>ミケは接客、ソラは回転で粗利＋¥1,000。モモは研修費が半額。日給を上げると不調の日も粗利が安定します。</small>'
+ body+=btn(s.auto?'おまかせ中 → 自分で指示':'方針と研修を任せる','lead('+i+',0)','wide',off)
+ if(!s.auto)body+=btn('接客と回転を切替','lead('+i+',1)','wide',off)+btn('日給を '+yen(18000-s.wage)+' に変更','lead('+i+',2)','wide',off)+btn('研修 Lv.＋1　'+yen(tuition(s)),'lead('+i+',3)','wide',off||s.level>=5||game.cash<tuition(s)+3000)+btn('店長交代 → '+staffNames[(s.id+1)%3]+' Lv.1','lead('+i+',4)','wide',off)
+ if(i>1)body+=btn('撤退する','lead('+i+',5)','wide remove',off)
+ show((i+1)+'号 '+place(s),body+back)
+}
+function trainManager(s){
+ game.cash-=tuition(s);game.spent+=tuition(s);s.level++
+}
+function lead(i,k){
+ const s=unit(i)
+ if(!s||s.fc||game.phase==='done')return
  if(k===0)s.auto=!s.auto
- if(s.auto){s.task=+(s.id===1);s.wage=8000}
  if(k===1)s.task=1-s.task
  if(k===2)s.wage=18000-s.wage
- if(k===3&&s.level<5&&game.cash>=trainingCost())train()
- save();render();team()
+ if(k===3&&s.level<5&&game.cash>=tuition(s)+3000)trainManager(s)
+ if(k===4&&confirm('店長を交代し、Lv.1から育てますか？')){s.id=(s.id+1)%3;s.level=1}
+ if(k===5&&i>1&&confirm('開業費は戻りません。撤退し、後続の店番号を詰めますか？')){
+  game.outlets.splice(i-2,1)
+  if(size()<10)game.build=false
+  if(size()<100)game.franchise=false
+  save();render();return team()
+ }
+ save();render();person(i)
+}
+function office(){
+ const n=size()
+ show('経営本部','<p>直営店の方針と研修をエリア責任者に任せられます。研修は資金 '+yen(reserve())+' を残せる範囲で行います。</p>'+
+ btn('全店をおまかせにする','policy(0)','wide')+
+ (n>=10?btn('自動出店 '+(game.build?'ON':'OFF')+'<small>毎朝、余裕資金で最大3店。立地は順番に選定。</small>','policy(1)','wide'):'')+
+ (n>=30?'<p>進出 '+new Set(game.outlets.filter(s=>s.region>=0).map(s=>s.region)).size+' / 47 都道府県</p>':'')+
+ (n>=100?btn('加盟店募集 '+(game.franchise?'ON':'OFF')+'<small>毎朝最大10店。費用なしで1店あたり日額 ¥900 の収入。</small>','policy(2)','wide'):'')+btn('地図へ','team()','wide'))
+}
+function policy(k){
+ if(k===0){if(!confirm('全直営店で有料研修と方針選択を自動化しますか？'))return;branches().forEach(s=>s.auto=true)}
+ if(k===1)game.build=!game.build
+ if(k===2)game.franchise=!game.franchise
+ save();office()
+}
+function growChain(){
+ const start=size()
+ if(game.build&&start>=10)for(let k=0;k<3&&size()<1000;k++){
+  const j=size()%6
+  if(game.cash<reserve()+costAt(j))break
+  openShop(j,-1,'hq')
+ }
+ if(game.franchise&&start>=100&&game.cash>=3000)for(let k=0;k<10&&size()<1000;k++)openShop(size()%6,-1,'fc')
+ if(size()>start)game.notes.push('新規出店 '+(size()-start)+'店 ・ 合計 '+size()+'店舗')
+ if(size()===1000&&start<1000)celebrate('🏆 1,000店舗達成！')
+}
+function closeBranches(g){
+ const holiday=holidayToday(),rain=g.weather===1
+ const demand=[g.event===1?2800:0,holiday?-2200:1200,0, (holiday?5400:0)+(g.event===2?4800:0)-(rain?11000:0),holiday?-11500:3500,holiday||rain?5500:0]
+ const all=branches()
+ g.branch=0
+ for(const s of all){
+  if(s.fc){s.last=900;g.branch+=900;continue}
+  const j=s.site,fast=j===1||j===4||g.event===1
+  if(s.auto){
+   s.task=Number(fast)
+   if(s.level<5&&g.cash>=reserve()+tuition(s))trainManager(s)
+  }
+  const bonus=(s.id===s.task?1000:0)+(s.task===Number(fast)?1200:0)
+  const luck=s.wage===8000?Math.random()*9000-4500:Math.random()*2600+1100
+  const gross=sites[j][2]+demand[j]+(j===2?40*s.pop:0)+bonus+luck+s.level*550
+  s.gross=Math.max(0,Math.round(gross*(all.length>=299?1.1:1)))
+  s.rent=sites[j][3];s.paid=s.wage
+  s.last=s.gross-s.rent-s.paid
+  s.pop=clamp(s.pop+(s.last>0?s.level:-2))
+  g.branch+=s.last
+ }
+ if(g.staff)g.branchPop=g.staff.pop
+ g.cash+=g.branch
 }
 function settle(){
- const g=game,s=g.staff
- if(s){
-  if(s.auto&&s.level<5&&g.cash>20000)train()
-  const bonus=(s.id===s.task?1000:0)+(s.task===(g.event===1?1:0)?1200:0)
-  const base=s.wage===8000?5500+Math.random()*9000:10800+Math.random()*2600
-  g.branch=Math.round(base)+bonus+s.level*550-s.wage
-  g.cash+=g.branch
-  g.branchPop=clamp(g.branchPop+(g.branch>0?s.level:-2))
- }
+ const g=game
+ closeBranches(g)
  g.stock=g.stock.map(a=>a.filter(d=>{if(d<=g.day){g.waste++;return false}return true}))
  closeReview();g.line=[]
  g.breads+=g.sold[2]
@@ -1037,7 +1186,7 @@ function report(g=game){
  show(g.day%30?'閉店　'+g.day+'日目':'月次決算　'+g.day/30+'か月目',
  '<p>'+(g.review||'')+'</p><p>'+[g.post,g.delivery,bookingLabel(g)].filter(Boolean).join(' ／ ')+'</p><p>通行 '+g.seen+'人 ・ 販売 '+(g.sold.reduce((a,b)=>a+b)+(g.plates||[]).reduce((a,b)=>a+b,0))+'点 ・ 廃棄 '+g.waste+'点</p>'+
  menu.slice(0,available(g)).map((m,i)=>'<div class="item row">'+m+' '+g.sold[i]+'点 <small>品切れで逃した注文 '+g.miss[i]+'件</small>'+yen(g.sold[i]*price[i])+'</div>').join('')+
- (g.notes?.length?'<div class="trial">'+g.notes.join('<br>')+'</div>':'')+kitchenReport(g)+'<p>仕入れ '+yen(g.bought)+'（自動 '+yen(g.autoCost)+'） ／ 販促・投資 '+yen(g.spent)+'<br>固定費 ¥3,000'+(g.staff?' ／ 2号店の収支 '+yen(g.branch):'')+'</p><h2>今日の現金増減　'+yen(balance(g))+'</h2>'+
+ (g.notes?.length?'<div class="trial">'+g.notes.join('<br>')+'</div>':'')+kitchenReport(g)+'<p>仕入れ '+yen(g.bought)+'（自動 '+yen(g.autoCost)+'） ／ 販促・投資 '+yen(g.spent)+'<br>固定費 ¥3,000'+(g.staff?' ／ 支店合計 '+yen(g.branch):'')+'</p><h2>今日の現金増減　'+yen(balance(g))+'</h2>'+
  (! (g.day%30)?'<h2>月間の現金増減　'+yen(g.month)+'</h2>':'')+
  '<p>'+(g.miss.some(Boolean)?menu[g.miss.indexOf(Math.max(...g.miss))]+'の注文を逃しました。明日は在庫に注目。':g.waste?'期限切れが出ました。少しずつ仕入れてみましょう。':'品切れも廃棄もゼロ！')+'</p>'+(g===game?tomorrowButton():''))
 }
@@ -1047,7 +1196,7 @@ function tomorrow(){
  const {day,month,seen,sold,miss,waste,bought,autoCost,spent,sales,branch,staff,booking}=game
  game.previous={reward:game.reward,notes:game.notes,intro:game.intro,plates:game.plates,wish:game.wish,ingredients:game.ingredients,research:game.research,review:game.review,post:game.post,delivery:game.delivery,day,month,seen,sold,miss,waste,bought,autoCost,spent,sales,branch,staff:!!staff,booking}
  if(game.day%30===0)game.month=0
- Object.assign(game,morning());game.day++;if(game.day%7===1)game.week=weekData();unlock();resetMarket();townDay();book();morningDelivery();nextView()
+ Object.assign(game,morning());game.day++;if(game.day%7===1)game.week=weekData();unlock();resetMarket();townDay();book();morningDelivery();growChain();nextView()
 }
 function tick(){
  const g=game
@@ -1135,7 +1284,8 @@ function render(){
  }
  sync('growth',btn('Lv.'+(g.level+1)+' '+stages[g.level][0]+'<small>改装・設備</small>','shopPlan()')+
  btn('今週の目標<small>'+g.week.awards.length+' / 4 達成</small>','journal()')+
- btn('図鑑<small>'+g.recipes.filter(Boolean).length+' / 25 品</small>','collection()'))
+ btn('図鑑<small>'+g.recipes.filter(Boolean).length+' / 25 品</small>','collection()')+
+ btn('街の地図<small>'+size()+'店舗</small>','team()'))
  $('letter').hidden=done||g.story<0||!!g.decision
  if(g.story>=0)$('letter').textContent='✉ 港の便り　'+stories[g.story][0]+'　›'
  const id=g.special
@@ -1164,7 +1314,7 @@ function render(){
   b.disabled=b.hidden||done||cost>g.cash
   sync(b.id,name+' <b>'+a.length+'</b><small>'+(done?'残り':(cost>g.cash?'不足 ':'＋'+g.lot+' ')+yen(cost))+'</small><small>'+(due?'本日期限 '+due:'保存 '+life()[i]+'日')+'</small>')
  })
- sync('actions',done?'':btn(g.day<2?'🔒 2日目に販促':g.ad?['','ポスター掲示中','香り演出中'][g.ad]:'店頭の販促','promo()','',g.day<2||!!g.ad)+btn(g.staff?'駅前店の人事':g.day<5?'🔒 5日目に2号店':'2号店 ¥40,000','team()','',!g.staff&&(g.day<5||g.cash<40000)))
+ sync('actions',done?'':btn(g.day<2?'🔒 2日目に販促':g.ad?['','ポスター掲示中','香り演出中'][g.ad]:'店頭の販促','promo()','',g.day<2||!!g.ad)+btn(g.staff?'店舗管理・出店 ›':g.day<5?'5日目に2号店':'2号店 ¥40,000','team()'))
  $('tip').textContent=saveError?'自動保存できません。設定からファイルに書き出してください。':done?
  '本日 '+yen(balance())+(g.day%30?'':' ／ 月間 '+yen(g.month))+(g.cash<0?'　資金不足':g.hold?'　停止中':'　まもなく翌朝へ'):
  (noticeUntil>world&&notice)||'数量を選び、商品をタップで即仕入れ。'+(g.refill?'朝の自動補充 ON':'自動補充は設定から。')
